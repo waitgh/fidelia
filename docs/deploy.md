@@ -16,8 +16,9 @@ The app is static files. There is no server to run and nothing that stores churc
 ## 2. Dropbox (default storage)
 
 1. https://www.dropbox.com/developers/apps → Create app → **Scoped access** → **Full Dropbox** (shared folders are how treasurers share a church, and they are outside an app folder).
-2. Permissions tab: `files.metadata.read`, `files.content.read`, `files.content.write`. Submit.
-3. Settings tab → OAuth 2 redirect URIs: only `https://<your-site>/`. Don't add `http://localhost:5173/` to the production app (anyone could then run a lookalike locally under its name); create a separate dev app for that and put its key in `.env.local`.
+2. Permissions tab: `files.metadata.read`, `files.content.read`, `files.content.write` (Dropbox always adds `account_info.read`). Submit. Under OAuth 2, allow public clients (PKCE).
+3. Settings tab → OAuth 2 redirect URIs: only `https://<your-site>/`. Don't add `http://localhost:5173/` to the production app (anyone could then run a lookalike locally under its name).
+   - For local development there is a second app, **Fidelia Dev**: same access type and permissions, public clients allowed, and `http://localhost:5173/` as its only redirect URI. Its key goes in `.env.local`; the production key goes only in Cloudflare Pages. Shared folders belong to the Dropbox account, not the app, so the dev app can open the same test church files.
 4. Set `VITE_DROPBOX_APP_KEY` (the App key; never the App secret, which the site doesn't use) in Cloudflare Pages and `.env.local`.
 5. A new app is in development status: at most 500 Dropbox accounts (one per treasurer), across all churches. The app console shows the count under "Development users". Before a wide release, apply for **production** in the app console (free review; needs a working app and a privacy policy).
 
