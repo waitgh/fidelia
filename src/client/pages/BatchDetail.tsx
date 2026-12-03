@@ -515,15 +515,17 @@ export function BatchDetail() {
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => downloadCsv(batchCsvFilename(batch), batchToCsv(batch))}
-            className="btn-secondary"
-            title="Download this batch as a spreadsheet (CSV)"
-            disabled={batch.offerings.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Export
-          </button>
+          {canEditBatch && ( // the CSV lists each donor's gifts, which viewers don't see
+            <button
+              onClick={() => downloadCsv(batchCsvFilename(batch), batchToCsv(batch))}
+              className="btn-secondary"
+              title="Download this batch as a spreadsheet (CSV)"
+              disabled={batch.offerings.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export
+            </button>
+          )}
           <button onClick={printSummary} className="btn-secondary" disabled={printing} title="Download a one-page summary sheet (PDF) for counters to sign">
             <FileText className="h-4 w-4" />
             {printing ? 'Preparing…' : 'Summary Sheet'}
