@@ -1,5 +1,7 @@
 // Church members: each has their own password slot on the encrypted file.
-// Roles are enforced in the UI only (there is no server).
+// Roles are enforced by the app (UI + Church session checks) and, for viewers, by a view-only
+// share of the church file in Dropbox/Drive. There is no server. Every member's password unlocks
+// the same data key, so viewers can read everything in the file.
 import type { DropboxAdapter } from '../storage/dropbox';
 import { useState, type FormEvent } from 'react';
 import { UserPlus, KeyRound, Trash2, Loader2, Mail, Copy, X } from 'lucide-react';
@@ -22,11 +24,30 @@ export function Members() {
   const [invite, setInvite] = useState<{ role: Role; code?: string } | null>(null);
   if (!church) return null;
   const invites = church.listInvites();
-  const where = church.adapter.kind === 'google-drive'
-    ? { share: 'In Google Drive, share the church file with their Google account (as Editor, or Viewer for viewers).', find: 'Sign in → Google Drive → Find it in Google Drive' }
-    : church.adapter.kind === 'dropbox'
-      ? { share: `In Dropbox, share the folder ${(church.adapter as DropboxAdapter).folder} with their email address (they can use a free Dropbox account). Leave “Can edit” on, even for viewers: Fidelia itself keeps viewers read-only. Then they must click “Join folder” in Dropbox’s invitation email (or at dropbox.com → Shared → Join) so the folder is in their own Dropbox.`, find: 'Sign in → Dropbox' }
-      : { share: 'Give them a copy of the church file, or put it somewhere you both can reach.', find: 'Sign in → A file on this computer' };
+  /**
+   * How to give someone access to the file. Viewers end up with view-only access, so that only the
+   * cloud storage (not just Fidelia) stops them from overwriting the church file. Joining with an
+   * invite code writes to the file once, so invited viewers start with edit access and are
+   * switched to view-only after they have joined.
+   */
+  const shareFor = (role: Role, viaInvite: boolean) => {
+    if (church.adapter.kind === 'google-drive') {
+      return role !== 'viewer' ? 'In Google Drive, share the church file with their Google account as Editor.'
+        : viaInvite ? 'In Google Drive, share the church file with their Google account as Editor for now. Once they appear in the members list below, change their access to Viewer.'
+        : 'In Google Drive, share the church file with their Google account as Viewer.';
+    }
+    if (church.adapter.kind === 'dropbox') {
+      const join = 'Then they must click “Join folder” in Dropbox’s invitation email (or at dropbox.com → Shared → Join) so the folder is in their own Dropbox.';
+      const folder = (church.adapter as DropboxAdapter).folder;
+      return role !== 'viewer' ? `In Dropbox, share the folder ${folder} with their email address as “Can edit” (they can use a free Dropbox account). ${join}`
+        : viaInvite ? `In Dropbox, share the folder ${folder} with their email address as “Can edit” for now (they can use a free Dropbox account). ${join} Once they appear in the members list below, change their access in Dropbox to “Can view”, so they can’t overwrite the church file.`
+        : `In Dropbox, share the folder ${folder} with their email address as “Can view” (they can use a free Dropbox account). ${join}`;
+    }
+    return 'Give them a copy of the church file, or put it somewhere you both can reach.';
+  };
+  const find = church.adapter.kind === 'google-drive' ? 'Sign in → Google Drive → Find it in Google Drive'
+    : church.adapter.kind === 'dropbox' ? 'Sign in → Dropbox' : 'Sign in → A file on this computer';
+  const seesEverything = 'Every member, viewers included, can see everything in the church file: donor names, addresses, emails, notes and giving. Only add people you would trust with that.';
   const members = church.listMembers().filter((m) => m.isActive);
   const admins = members.filter((m) => m.role === 'admin' && m.hasPassword).length;
   /** Members (e.g. imported from the old app) who can't sign in until someone sets their password. */
@@ -95,11 +116,12 @@ export function Members() {
             <button className="btn-secondary btn-sm" onClick={() => void navigator.clipboard?.writeText(invite.code!)}><Copy className="h-4 w-4" /> Copy</button>
           </div>
           <ol className="list-decimal pl-5 text-sm text-gray-700 space-y-1">
-            <li>{where.share}</li>
+            <li>{shareFor(invite.role, true)}</li>
             <li>Send them this code (text or email is fine; it works once and expires in 14 days).</li>
-            <li>They open Fidelia and choose <b>{where.find}</b>, then <b>I have an invite code</b>.</li>
+            <li>They open Fidelia and choose <b>{find}</b>, then <b>I have an invite code</b>.</li>
           </ol>
           <p className="text-xs text-gray-500">You won’t see this code again. If it gets lost, revoke it below and create a new one. They can’t finish joining while you’re signed in and editing, so sign out once you’ve sent it.</p>
+          <p className="text-xs text-gray-500">{seesEverything}</p>
         </div>
       )}
       {form && (
@@ -114,7 +136,11 @@ export function Members() {
             </select></label>
           <label><span className="label">{form.editing ? 'New password' : 'Temporary password'} (8+ characters)</span>
             <input className="input" type="text" autoComplete="off" value={form.password} required onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
-          <p className="sm:col-span-2 text-xs text-gray-500">Tell them the password in person or by phone, and ask them to change it under Data &amp; Backup after signing in. They also need access to the church file. An invite code is usually easier.</p>
+          <p className="sm:col-span-2 text-xs text-gray-500">
+            Tell them the password in person or by phone{form.role === 'viewer' ? '. Viewers can’t change their own password (their access to the file is view-only), so choose one they can keep.' : ', and ask them to change it under Data & Backup after signing in.'}
+            {!form.editing && <> They also need access to the church file: {shareFor(form.role, false)}</>}
+            {' '}{seesEverything}
+          </p>
           <div className="sm:col-span-2 flex gap-2">
             <button className="btn-primary" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}</button>
             <button type="button" className="btn-secondary" onClick={() => setForm(null)}>Cancel</button>
@@ -153,7 +179,7 @@ export function Members() {
                   <button className="btn-ghost btn-sm" title={m.hasPassword ? 'Reset password' : 'Set password'} onClick={() => setForm({ ...m, password: '', editing: true })}><KeyRound className="h-4 w-4" /></button>
                   {m.username !== user?.username && (
                     <button className="btn-ghost btn-sm text-red-600" title="Remove" disabled={busy}
-                      onClick={() => window.confirm(`Remove ${m.displayName}? They will no longer be able to open the church file.`) && act(() => church.removeMember(m.username))}>
+                      onClick={() => window.confirm(`Remove ${m.displayName}? Their password will no longer open the church file. Also stop sharing the church file${church.adapter.kind === 'dropbox' ? ' folder' : ''} with them.`) && act(() => church.removeMember(m.username))}>
                       <Trash2 className="h-4 w-4" /></button>
                   )}
                 </td>
@@ -162,6 +188,13 @@ export function Members() {
           </tbody>
         </table>
       </div>
+      {church.adapter.kind !== 'local-file' && (
+        <p className="text-xs text-gray-500">
+          Fidelia keeps viewers read-only, but only {church.adapter.kind === 'dropbox' ? 'Dropbox' : 'Google Drive'} can stop them from overwriting the church file.
+          When you make someone a viewer, also change their access to the {church.adapter.kind === 'dropbox' ? 'shared folder to “Can view”' : 'church file to Viewer'}.
+          When you remove someone, also stop sharing it with them.
+        </p>
+      )}
     </div>
   );
 }

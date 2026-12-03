@@ -28,6 +28,9 @@ Key reasoning: whoever runs code on decrypted data can see it. So the only way t
 - The developer **can't inspect data to debug**. Build scrubbed error reporting, a "Send diagnostics" export, and good seed data.
 - Migrations run **in each church's browser**. There is no server-side hot fix, so tests and pre-save integrity checks are mandatory.
 - Roles are enforced in the UI or at the storage layer (for example, a read-only Drive share for viewers), not by a server.
+  - The app also refuses admin actions and viewer uploads inside the `Church` session, but someone with devtools can get past that. The real barrier against a viewer overwriting the file is a **view-only share** (Dropbox "Can view", Drive "Viewer").
+  - **Viewers can read everything.** Every member's password unwraps the same data key, so a viewer sees donor addresses, emails and notes. Hiding them would need a second key (e.g. a viewer-only reports file, or encrypting sensitive columns with an admin/bookkeeper key). Open decision; not done.
+  - Signing out revokes the Dropbox token, because it reaches the user's whole Dropbox, not just the church file. We recommend a church-only Dropbox account.
 - iPhone should work well for lookups and light data entry. Heavy batch entry and year-end statements are for laptops.
 
 ## Repos

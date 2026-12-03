@@ -28,13 +28,26 @@ export const hasDropboxSession = () => readTok() !== null;
  * which asks again (force_reapprove) so they can pick a different account.
  */
 export async function switchDropboxAccount() {
+  await signOutOfDropbox();
+  await startDropboxSignIn(true);
+}
+
+/**
+ * Forgets this tab's Dropbox sign-in and revokes it at Dropbox, so the (long-lived, whole-Dropbox)
+ * refresh token can't be reused from this browser. Called on sign-out and idle sign-out.
+ * Revoking the access token also revokes the refresh token issued with it. Best effort: never throws.
+ */
+export async function signOutOfDropbox(): Promise<void> {
   const t = readTok();
   writeTok(null);
-  if (t) {
-    // Best effort: revoke the old token so it can't be reused.
-    await fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: `Bearer ${t.access}` } }).catch(() => {});
+  try { sessionStorage.removeItem('fidelia.dropbox.pkce'); } catch { /* ignore */ }
+  if (!t) return;
+  let access = t.access;
+  if (t.expiresAt - 60_000 <= Date.now() && t.refresh) {
+    // An expired access token can't revoke anything: trade the refresh token for a fresh one first.
+    access = await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh }).then((n) => n.access).catch(() => access);
   }
-  await startDropboxSignIn(true);
+  await fetch(`${API}/auth/token/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${access}` } }).catch(() => {});
 }
 
 export async function startDropboxSignIn(forceReapprove = false) {

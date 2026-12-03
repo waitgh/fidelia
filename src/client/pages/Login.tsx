@@ -750,6 +750,7 @@ export function Login() {
               <input className="input py-1 mt-1" value={dropboxPath} onChange={(e) => setDropboxPath(e.target.value)} />
             </details>
             <p className="text-xs text-gray-500">Keep the church file in its own folder. To add other treasurers later, you share that folder with them in Dropbox. You can move or rename it later; others just choose it again.</p>
+            <p className="text-xs text-gray-500">Best: a Dropbox account used only for church work (a free one is enough). Fidelia needs access to your whole Dropbox to reach shared folders, so a church-only account keeps your personal files out of reach. Fidelia signs out of Dropbox when you sign out.</p>
           </Option>
         )}
         <Option icon={<HardDrive className="h-5 w-5" />} title="A file on this computer" disabled={!fileSupported} selected={where === 'local'}

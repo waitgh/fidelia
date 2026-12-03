@@ -27,7 +27,8 @@ export function DataBackup() {
   };
 
   const download = () => act(async () => {
-    await church.saveNow();
+    // Viewers (and anyone else in a read-only session) only download; they never upload.
+    if (!church.readOnly && church.hasUnsavedChanges) await church.saveNow();
     const bytes = await church.adapter.load();
     if (!bytes) throw new Error('Nothing saved yet');
     const a = document.createElement('a');
@@ -93,7 +94,13 @@ export function DataBackup() {
         </section>
       )}
 
-      {user && (
+      {user && church.user?.role === 'viewer' && (
+        <section className="card p-5 space-y-2">
+          <h2 className="serif-heading text-lg flex items-center gap-2"><KeyRound className="h-5 w-5" /> My password</h2>
+          <p className="text-sm text-gray-600">Viewers can’t change their own password, because their access to the church file is view-only. Ask an admin to reset it under Members.</p>
+        </section>
+      )}
+      {user && church.user?.role !== 'viewer' && (
         <form onSubmit={changePw} className="card p-5 space-y-3">
           <h2 className="serif-heading text-lg flex items-center gap-2"><KeyRound className="h-5 w-5" /> Change my password</h2>
           <div className="grid sm:grid-cols-2 gap-3">

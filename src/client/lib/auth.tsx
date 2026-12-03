@@ -7,8 +7,8 @@ import { onDirty, setReadOnlyCheck, setSession, setUserName } from '../data/sess
 import { AuthExpiredError, GoogleDriveAdapter } from '../storage/googleDrive';
 import { startGoogleSignIn } from '../storage/googleAuth';
 import { setMailer } from '../mail/types';
-import { DropboxAdapter, hasDropboxSession, startDropboxSignIn } from '../storage/dropbox';
-import { getGoogleToken } from '../storage/googleAuth';
+import { DropboxAdapter, hasDropboxSession, signOutOfDropbox, startDropboxSignIn } from '../storage/dropbox';
+import { clearGoogleToken, getGoogleToken } from '../storage/googleAuth';
 import { LocalFileAdapter } from '../storage/localFile';
 import { forgetSession, hasResumableSession, rememberSession, resumeSession, touchSession, type AdapterFor } from '../church/resume';
 
@@ -125,8 +125,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoggingOut(false);
       if (!window.confirm(`Your latest changes could not be saved: ${(e as Error).message}\n\nSign out anyway and lose them?`)) return;
     }
-    church.close();
+    const adapter = church.adapter;
+    // Release the edit lock first (it needs the cloud sign-in), but don't wait on it for long.
+    await Promise.race([church.close(), new Promise((resolve) => setTimeout(resolve, 5_000))]);
     await forgetSession();
+    // Don't leave a cloud sign-in behind in this tab: a Dropbox token reaches the user's whole Dropbox.
+    if (adapter instanceof DropboxAdapter) await signOutOfDropbox();
+    else if (adapter instanceof GoogleDriveAdapter) clearGoogleToken();
     setMailer(null);
     setSession(null);
     setChurch(null);

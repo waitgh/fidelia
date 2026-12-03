@@ -20,7 +20,7 @@ Fidelia keeps your church's offering records. It runs in your web browser, with 
 
 - **Admin**: everything, including members and the recovery key.
 - **Bookkeeper**: offerings, donors, pledges, reports.
-- **Viewer**: look only.
+- **Viewer**: look only. Share the church folder with viewers as "Can view" in Dropbox. Viewers can still see everything, including donor addresses and notes.
 
 ## Backups and mistakes
 

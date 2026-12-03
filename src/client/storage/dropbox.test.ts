@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DropboxAdapter, joinPath, parentOf, folderNameProblem, listDropboxFolder, createDropboxFolder } from './dropbox';
+import { DropboxAdapter, joinPath, parentOf, folderNameProblem, listDropboxFolder, createDropboxFolder, signOutOfDropbox, hasDropboxSession } from './dropbox';
 import { ConflictError } from './googleDrive';
 
 const files = new Map<string, { bytes: Uint8Array; rev: string }>();
@@ -85,5 +85,32 @@ describe('DropboxAdapter', () => {
     expect(await createDropboxFolder('/Church', ' Books ')).toBe('/Church/Books');
     await expect(createDropboxFolder('', 'Taken')).rejects.toThrow('already something named');
     await expect(createDropboxFolder('', '')).rejects.toThrow('Type a folder name');
+  });
+});
+
+describe('signOutOfDropbox', () => {
+  const calls = () => (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
+  it('forgets the token and revokes it at Dropbox', async () => {
+    expect(hasDropboxSession()).toBe(true);
+    await signOutOfDropbox();
+    expect(hasDropboxSession()).toBe(false);
+    const revoke = calls().find(([u]) => u.endsWith('/auth/token/revoke'));
+    expect((revoke![1].headers as Record<string, string>).Authorization).toBe('Bearer t');
+  });
+  it('refreshes an expired token first so the revoke still works', async () => {
+    sessionStorage.setItem('fidelia.dropbox.token', JSON.stringify({ access: 'old', refresh: 'r', expiresAt: Date.now() - 1 }));
+    const base = fetch as unknown as (u: string, i: RequestInit) => Promise<Response>;
+    vi.stubGlobal('fetch', vi.fn(async (u: string, i: RequestInit) => u.endsWith('/oauth2/token')
+      ? new Response(JSON.stringify({ access_token: 'fresh', expires_in: 14400 }))
+      : base(u, i)));
+    await signOutOfDropbox();
+    const revoke = calls().find(([u]) => u.endsWith('/auth/token/revoke'));
+    expect((revoke![1].headers as Record<string, string>).Authorization).toBe('Bearer fresh');
+    expect(hasDropboxSession()).toBe(false);
+  });
+  it('does nothing when not signed in, and never throws', async () => {
+    await signOutOfDropbox();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    await expect(signOutOfDropbox()).resolves.toBeUndefined();
   });
 });

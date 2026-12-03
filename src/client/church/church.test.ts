@@ -54,6 +54,50 @@ describe('Church session', () => {
     await expect(Church.unlock(church.adapter, 'tom', 'password1')).rejects.toThrow();
   });
 
+  it('refuses saves and admin actions from roles that may not do them', async () => {
+    const { church } = await setup();
+    await church.setMember({ username: 'vi', displayName: 'Vi', role: 'viewer' }, 'viewerpass');
+    await church.setMember({ username: 'bk', displayName: 'Bk', role: 'bookkeeper' }, 'bookkeeper1');
+    church.close();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const vi = await Church.unlock(church.adapter, 'vi', 'viewerpass');
+    const before = await church.adapter.load();
+    await expect(vi.saveNow()).rejects.toThrow('Viewers');
+    expect(await church.adapter.load()).toEqual(before); // nothing uploaded
+    await expect(vi.createInvite('viewer')).rejects.toThrow('admin');
+    await expect(vi.setMember({ username: 'vi', displayName: 'Vi', role: 'admin' }, 'promoted1')).rejects.toThrow('admin');
+    await expect(vi.setMember({ username: 'bk', displayName: 'Bk', role: 'bookkeeper' }, 'hijacked1')).rejects.toThrow('admin');
+    await expect(vi.rotateRecoveryKey()).rejects.toThrow('admin');
+    // A viewer may still set their own password (the storage share decides whether it can be saved).
+    await vi.changeOwnPassword('viewerpass2');
+    vi.close();
+    await new Promise((r) => setTimeout(r, 0));
+    await Church.unlock(church.adapter, 'vi', 'viewerpass2');
+
+    const bk = await Church.unlock(church.adapter, 'bk', 'bookkeeper1');
+    for (const f of [() => bk.createInvite('viewer'), () => bk.updateMemberRole('vi', 'admin'), () => bk.removeMember('vi'),
+      () => bk.rotateRecoveryKey(), () => bk.restoreVersion('x'), () => bk.revokeInvite('x')]) {
+      await expect(f()).rejects.toThrow('Only an admin');
+    }
+    await bk.saveNow(); // bookkeepers can save
+    bk.close();
+  });
+
+  it('lets an invited viewer join (one write), then stays read-only', async () => {
+    const { church } = await setup();
+    const code = await church.createInvite('viewer');
+    church.close();
+    await new Promise((r) => setTimeout(r, 0));
+    const joining = await Church.unlockWithInvite(church.adapter, code);
+    await joining.acceptInvite('val', 'Val', 'viewerpass');
+    expect(joining.readOnly).toBe(true);
+    await expect(joining.saveNow()).rejects.toThrow('Viewers');
+    joining.close();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await Church.unlock(church.adapter, 'val', 'viewerpass')).user?.role).toBe('viewer');
+  });
+
   it('invites a member who picks their own sign-in name and password', async () => {
     const { church } = await setup();
     const code = await church.createInvite('bookkeeper');

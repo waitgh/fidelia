@@ -79,6 +79,17 @@ export class Church {
   ) {}
 
   get churchId() { return this.unlocked.header.churchId; }
+  get isAdmin() { return this.user?.role === 'admin'; }
+
+  /**
+   * Roles can't be enforced by a server, so the session refuses here too (defence in depth;
+   * the real barrier for viewers is a view-only share of the church file/folder).
+   */
+  private requireAdmin() {
+    if (!this.isAdmin) throw new Error('Only an admin can do this.');
+  }
+  /** Set while a viewer saves a change to their own sign-in (joining with an invite, new password). */
+  private ownSignInChange = false;
   get readOnly() { return this.opened.readOnly || this.user?.role === 'viewer' || this.lockedBy !== null; }
 
   private taking: Promise<boolean> | null = null;
@@ -265,6 +276,7 @@ export class Church {
 
   /** Admin: creates a one-time invite code for a new member with this role. */
   async createInvite(role: Role): Promise<string> {
+    this.requireAdmin();
     const { header, code } = await E.createInvite(this.unlocked, role);
     this.unlocked = { ...this.unlocked, header };
     this.audit('invite_member', role);
@@ -278,6 +290,7 @@ export class Church {
   }
 
   async revokeInvite(id: string) {
+    this.requireAdmin();
     this.unlocked = { ...this.unlocked, header: E.removeSlot(this.unlocked, id) };
     this.audit('revoke_invite');
     await this.saveNow();
@@ -299,10 +312,12 @@ export class Church {
     }));
   }
 
-  /** Adds a member or resets their password. Admin only (enforced in UI). */
+  /** Adds a member or resets their password. Admins only, except a member setting their own password (same role). */
   async setMember(m: Member, password: string) {
     const username = m.username.trim();
     if (!username) throw new Error('Sign-in name is required');
+    const own = !!this.user && username === this.user.username && m.role === this.user.role;
+    if (!own) this.requireAdmin();
     if (password.length < 8) throw new Error('Password must be at least 8 characters');
     const header = await E.setUserPassword(this.unlocked, username, password);
     const hint = await E.usernameHint(this.churchId, username);
@@ -316,10 +331,12 @@ export class Church {
     }
     this.unlocked = { ...this.unlocked, header };
     this.audit(existing ? 'reset_member_password' : 'add_member', `${username} (${m.role})`);
-    await this.saveNow();
+    this.ownSignInChange = own;
+    try { await this.saveNow(); } finally { this.ownSignInChange = false; }
   }
 
   async updateMemberRole(username: string, role: Role, displayName?: string) {
+    this.requireAdmin();
     this.opened.db.update(users)
       .set({ role, ...(displayName ? { displayName } : {}), updatedAt: new Date().toISOString() })
       .where(eq(users.username, username)).run();
@@ -328,6 +345,7 @@ export class Church {
   }
 
   async removeMember(username: string) {
+    this.requireAdmin();
     if (username === this.user?.username) throw new Error("You can't remove yourself");
     this.unlocked = { ...this.unlocked, header: await E.removeUser(this.unlocked, username) };
     this.opened.db.update(users).set({ isActive: false, passwordHash: '' }).where(eq(users.username, username)).run();
@@ -350,6 +368,7 @@ export class Church {
   }
 
   async rotateRecoveryKey(): Promise<string> {
+    this.requireAdmin();
     const { header, recoveryKey } = await E.rotateRecoveryKey(this.unlocked);
     this.unlocked = { ...this.unlocked, header };
     this.audit('new_recovery_key');
@@ -383,6 +402,7 @@ export class Church {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (this.saving) await this.saving.catch(() => {});
     if (this.lockedBy) throw new Error(`${this.lockedBy.owner} is editing; this window is read-only.`);
+    if (this.user?.role === 'viewer' && !this.ownSignInChange) throw new Error('Viewers can’t save changes to the church file.');
     this.dirty = false;
     this.setState('saving');
     this.saving = (async () => {
@@ -416,6 +436,7 @@ export class Church {
 
   /** Replaces the current database with a previous version and saves it. */
   async restoreVersion(id: string) {
+    this.requireAdmin();
     const prev = await this.loadVersion(id);
     this.opened.raw.close();
     this.opened = prev;
@@ -433,12 +454,14 @@ export class Church {
     this.adapter.releaseLockOnExit?.();
   }
 
-  close() {
+  /** Closes the session. The returned promise settles once the edit lock is released (best effort, never rejects). */
+  close(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     if (this.heartbeat) clearInterval(this.heartbeat);
-    if (this.lock && hasLockStore(this.adapter)) void releaseLock(this.adapter, this.lock).catch(() => {});
+    const released = this.lock && hasLockStore(this.adapter) ? releaseLock(this.adapter, this.lock).catch(() => {}) : Promise.resolve();
     this.lock = null;
     this.opened.raw.close();
     this.unlocked.dataKey.fill(0);
+    return released;
   }
 }
