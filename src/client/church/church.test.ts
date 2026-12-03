@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Church } from './church';
 import { MemoryAdapter } from '../storage/memory';
 import { createDonor, listDonors } from '../data/donors';
@@ -251,6 +251,29 @@ describe('edit lock in a session', () => {
     const [a, b] = await Promise.all([second.takeLock(), second.takeLock()]);
     expect([a, b]).toEqual([true, true]);
     expect(second.lockedBy).toBeNull();
+  });
+
+  it('a refresh or sign-in again in the same tab reclaims its own lock; a duplicated tab does not', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    try {
+      const { church } = await setup();
+      expect(store.size).toBe(0); // holding the lock: nothing for a duplicated tab to copy
+      const duplicate = await Church.unlock(church.adapter, 'tom', 'password1');
+      expect(duplicate.lockedByMe).toBe(true);
+      createDonor(church.opened.db, { firstName: 'A', lastName: 'Unsaved' });
+      church.markDirty();
+      church.releaseLockOnExit(); // refresh with unsaved changes: the lock stays in storage
+      expect((church.adapter as MemoryAdapter).lock).not.toBeNull();
+      const reloaded = await Church.unlock(church.adapter, 'tom', 'password1');
+      expect(reloaded.readOnly).toBe(false);
+      expect(store.size).toBe(0);
+      reloaded.close();
+      church.close();
+      duplicate.close();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('closing the window with everything saved lets the next person edit at once', async () => {

@@ -52,6 +52,23 @@ async function openPlainImport(bytes?: Uint8Array): Promise<OpenedDb> {
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
+/**
+ * This tab's edit-lock token, parked in sessionStorage while the page goes away (refresh, sign-out)
+ * so the next session in the same tab reclaims its own lock instead of reporting "you have this
+ * open in another window". It is taken out again as soon as the lock is held, so a duplicated tab
+ * (which copies sessionStorage) doesn't inherit it and become a second editor.
+ */
+const TAB_LOCK_TOKEN = 'fidelia.lockToken';
+function takeTabLockToken(): string | undefined {
+  try { const t = sessionStorage.getItem(TAB_LOCK_TOKEN) ?? undefined; sessionStorage.removeItem(TAB_LOCK_TOKEN); return t; } catch { return undefined; }
+}
+function parkTabLockToken(token: string) {
+  try { sessionStorage.setItem(TAB_LOCK_TOKEN, token); } catch { /* not in a browser */ }
+}
+function clearTabLockToken() {
+  try { sessionStorage.removeItem(TAB_LOCK_TOKEN); } catch { /* not in a browser */ }
+}
+
 const LOCK_OWNER = 'lock-owner';
 const LOCK_USER = 'lock-user';
 
@@ -132,7 +149,7 @@ export class Church {
     // The editor's name is stored encrypted, so only members can read who is editing.
     const owner = await E.sealString(this.unlocked, this.user?.displayName ?? 'Someone', LOCK_OWNER);
     const user = this.user ? await E.sealString(this.unlocked, this.user.username, LOCK_USER) : undefined;
-    const r = await acquireLock(store, owner, { settleMs: Church.lockSettleMs, token: this.lock?.token, user, force });
+    const r = await acquireLock(store, owner, { settleMs: Church.lockSettleMs, token: this.lock?.token ?? takeTabLockToken(), user, force });
     if (!r.ok) {
       this.lockedBy = await this.readable(r.holder);
       this.setState(this.state);
@@ -154,7 +171,7 @@ export class Church {
     this.heartbeat = setInterval(() => {
       if (!this.lock) return;
       renewLock(store, this.lock).then((next) => {
-        if (next) { this.lock = next; return; }
+        if (next) { this.lock = next; clearTabLockToken(); return; }
         this.lock = null;
         void store.readLock().then((h) => this.readable(h)).then((h) => { this.lockedBy = h; this.setState(this.state); });
       }).catch(() => { /* offline: keep trying; the lock may expire */ });
@@ -450,6 +467,8 @@ export class Church {
    * back from the browser's back/forward cache, the next heartbeat writes it again.
    */
   releaseLockOnExit() {
+    // If this is a refresh, the reloaded page picks the lock back up (it may not get released below).
+    if (this.lock) parkTabLockToken(this.lock.token);
     if (!this.lock || this.hasUnsavedChanges || !hasLockStore(this.adapter)) return;
     this.adapter.releaseLockOnExit?.();
   }
@@ -458,6 +477,8 @@ export class Church {
   close(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     if (this.heartbeat) clearInterval(this.heartbeat);
+    // If releasing fails or is cut short, signing in again in this tab still reclaims the lock.
+    if (this.lock) parkTabLockToken(this.lock.token);
     const released = this.lock && hasLockStore(this.adapter) ? releaseLock(this.adapter, this.lock).catch(() => {}) : Promise.resolve();
     this.lock = null;
     this.opened.raw.close();

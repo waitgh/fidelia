@@ -180,7 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )}
       {church?.lockedBy && (church.lockedByMe ? (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-lg px-4 py-3 shadow-lg border bg-blue-50 border-blue-300 text-blue-900 max-w-[calc(100vw-2rem)]">
-          <p className="text-sm">You have this church open for editing in <b>another window, tab or device</b>, so this one is view-only. Switch editing here? The other one becomes view-only within a minute; anything it hasn’t saved yet won’t be saved.</p>
+          <p className="text-sm">You have this church open for editing in <b>another window, tab or device</b> (or in one you closed in the last few minutes), so this one is view-only. Switch editing here? The other one becomes view-only within a minute; anything it hasn’t saved yet won’t be saved.</p>
           <button className="btn-primary btn-sm shrink-0" onClick={() => void church.takeOverFromMyOtherWindow().then(() => { setSession(church.opened); setTick((n) => n + 1); })}>Edit here instead</button>
         </div>
       ) : (
