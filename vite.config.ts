@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import path from 'path';
@@ -20,7 +21,7 @@ const userGuide = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), userGuide, ...(phone ? [basicSsl()] : [])],
   resolve: {
     alias: {
@@ -39,8 +40,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     rollupOptions: {
-      // drive-picker.html is a separate page so Google's Picker script never runs next to church data.
-      input: { main: path.resolve(__dirname, 'index.html'), picker: path.resolve(__dirname, 'drive-picker.html'),
+      input: { main: path.resolve(__dirname, 'index.html'),
+        // drive-picker.html is a separate page so Google's Picker script never runs next to church data.
+        // It is still on the app's origin, so it is only built when Google is turned on.
+        ...(loadEnv(mode, process.cwd(), 'VITE_').VITE_ENABLE_GOOGLE === '1' ? { picker: path.resolve(__dirname, 'drive-picker.html') } : {}),
         // Public About and FAQ pages: plain HTML + CSS, no app code.
         about: path.resolve(__dirname, 'about.html'), faq: path.resolve(__dirname, 'faq.html') },
     },
@@ -48,4 +51,4 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
   },
-});
+}));
