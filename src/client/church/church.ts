@@ -202,6 +202,25 @@ export class Church {
     return { church, recoveryKey };
   }
 
+  /**
+   * Puts a downloaded backup (.fidelia) at an empty storage location, byte for byte. The file
+   * carries its own members, password slots, recovery key and invites, so everyone signs in
+   * there with the same password. No password is needed here; the file stays encrypted.
+   * The old copy (wherever the backup came from) is left alone: deleting it is the user's job.
+   */
+  static async restoreBackup(adapter: StorageAdapter, bytes: Uint8Array): Promise<void> {
+    try { E.readHeader(bytes); } catch (e) {
+      if (e instanceof E.NotAChurchFileError) throw new Error('This is not a Fidelia backup file. Choose the .fidelia file from Data & Backup → Download encrypted backup.');
+      throw e;
+    }
+    if ((await adapter.load()) !== null) throw new Error('There is already a church file there. Go back and choose another name or folder.');
+    await adapter.save(bytes);
+    const back = await adapter.load();
+    if (!back || back.length !== bytes.length || !back.every((b, i) => b === bytes[i])) {
+      throw new Error('The backup could not be saved there correctly. Try again.');
+    }
+  }
+
   /** Loads the stored file, preferring a parked (not yet uploaded) save of the same church. */
   private static async loadFile(adapter: StorageAdapter) {
     const file = await adapter.load();

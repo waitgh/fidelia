@@ -45,7 +45,7 @@ type Step =
   | { s: 'signinWhere' }
   | { s: 'drive'; files: DriveFile[] }
   | { s: 'dropbox'; files: { path: string; name: string; modified: string }[]; notice?: string }
-  | { s: 'unlock'; adapter: StorageAdapter }
+  | { s: 'unlock'; adapter: StorageAdapter; notice?: string }
   | { s: 'recover'; adapter: StorageAdapter }
   | { s: 'claim'; church: Church }
   /** New member: enter the invite code from an admin, then choose a sign-in. */
@@ -62,7 +62,7 @@ type Step =
 /** Non-secret create-account answers kept across the Google/Dropbox sign-in redirect. Never holds the password. */
 const PENDING_CREATE = 'fidelia.pendingCreate';
 type Folder = { id: string; name: string };
-type PendingCreate = { churchName: string; displayName: string; username: string; where: Where; driveFolder: string; driveFileName: string; dropboxPath: string; pickedFolder: Folder | null };
+type PendingCreate = { churchName: string; displayName: string; username: string; where: Where; driveFolder: string; driveFileName: string; dropboxPath: string; pickedFolder: Folder | null; restore?: boolean };
 
 const SERIF = { fontFamily: '"Playfair Display", Georgia, serif' };
 
@@ -187,7 +187,7 @@ const Back = ({ onClick }: { onClick: () => void }) => (
   <button type="button" onClick={onClick} className="text-sm text-gray-500 hover:text-gray-700 w-full text-center">Back</button>
 );
 
-const StepLabel = ({ n }: { n: number }) => <p className="text-xs text-gray-400 text-center -mt-3">Step {n} of 3</p>;
+const StepLabel = ({ n, of = 3 }: { n: number; of?: number }) => <p className="text-xs text-gray-400 text-center -mt-3">Step {n} of {of}</p>;
 
 function Option(p: { icon: ReactNode; title: string; text: string; onClick: () => void; disabled?: boolean; selected?: boolean; children?: ReactNode }) {
   return (
@@ -214,6 +214,9 @@ export function Login() {
   const [recoveryKey, setRecoveryKey] = useState('');
   const [saved, setSaved] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
+  /** "Restore from a backup file": same "where" step as creating, then a backup file instead of a new password. */
+  const [restoring, setRestoring] = useState(false);
+  const [backupFile, setBackupFile] = useState<File | null>(null);
   const fileSupported = LocalFileAdapter.supported();
   const driveConfigured = !!googleClientId();
   const dropboxConfigured = !!dropboxAppKey();
@@ -326,6 +329,7 @@ export function Login() {
     if (!p) return null;
     setChurchName(p.churchName); setDisplayName(p.displayName); setUsername(p.username);
     setWhere(p.where); setDriveFolder(p.driveFolder); setDriveFileName(p.driveFileName); setDropboxPath(p.dropboxPath); setPickedFolder(p.pickedFolder ?? null);
+    setRestoring(!!p.restore);
     return p;
   };
 
@@ -428,8 +432,12 @@ export function Login() {
             <button type="button" className="underline hover:text-gray-700" onClick={forgetRecent} title="Stop remembering this church in this browser">Forget</button>
           </p>
         )}
-        <button type="button" className="btn-secondary w-full py-2.5" disabled={a.busy} onClick={() => go({ s: 'create' })}>
+        <button type="button" className="btn-secondary w-full py-2.5" disabled={a.busy} onClick={() => { setRestoring(false); go({ s: 'create' }); }}>
           <UserPlus className="h-4 w-4" /> Create a church account
+        </button>
+        <button type="button" className="text-sm text-gray-600 hover:underline w-full text-center -mt-1" disabled={a.busy}
+          onClick={() => { setRestoring(true); setBackupFile(null); go({ s: 'createWhere' }); }}>
+          Have a backup file? Restore it to Google Drive, Dropbox or this computer
         </button>
         <button type="button" className="text-sm text-primary-600 hover:underline w-full text-center" disabled={a.busy} onClick={startDemo}>
           Just looking? Try the demo
@@ -551,6 +559,7 @@ export function Login() {
         <form onSubmit={submit} className="space-y-5">
           <Title>Sign in</Title>
           <p className="text-sm text-gray-500 text-center">{step.adapter.describe()}</p>
+          {step.notice && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{step.notice}</p>}
           <ErrorBox error={a.error} />
           <Field label="Sign-in name" value={username} onChange={setUsername} autoComplete="username" autoFocus />
           <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="current-password" />
@@ -672,7 +681,7 @@ export function Login() {
     const dropboxFileName = dropboxPath.slice(dropboxPath.lastIndexOf('/') + 1);
     const next = () => a.run(async () => {
       if (!where) throw new Error('Choose where to keep your church’s data');
-      const pending: PendingCreate = { churchName, displayName, username, where, driveFolder, driveFileName, dropboxPath, pickedFolder };
+      const pending: PendingCreate = { churchName, displayName, username, where, driveFolder, driveFileName, dropboxPath, pickedFolder, restore: restoring };
       if (where === 'drive') {
         if (!driveFileName.trim()) throw new Error('Enter a file name');
         if (!getGoogleToken()) { sessionStorage.setItem(PENDING_CREATE, JSON.stringify(pending)); startGoogleSignIn('/'); return; }
@@ -692,8 +701,8 @@ export function Login() {
     });
     return (
       <Shell>
-        <Title>Where to keep your church’s data</Title>
-        <StepLabel n={2} />
+        <Title>{restoring ? 'Where to restore the backup' : 'Where to keep your church’s data'}</Title>
+        {restoring ? <StepLabel n={1} of={2} /> : <StepLabel n={2} />}
         <p className="text-sm text-gray-500 text-center">Your data is stored, encrypted, in your own account. Other treasurers will sign in to the same place.</p>
         <ErrorBox error={a.error} />
         {driveConfigured && (
@@ -712,7 +721,7 @@ export function Login() {
             {canPick && (
               <div className="space-y-1">
                 <button type="button" className="btn-secondary w-full" disabled={a.busy} onClick={() => {
-                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'drive', driveFolder, driveFileName, dropboxPath, pickedFolder } satisfies PendingCreate));
+                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'drive', driveFolder, driveFileName, dropboxPath, pickedFolder, restore: restoring } satisfies PendingCreate));
                   openDrivePicker('folder');
                 }}><FolderOpen className="h-4 w-4" /> {pickedFolder ? 'Choose a different folder' : 'Or choose an existing folder in Google Drive'}</button>
                 <p className="text-xs text-gray-500">Optional. If Google asks to allow cookies, allow them; if it still shows an error, close it and type a folder name instead.</p>
@@ -734,7 +743,7 @@ export function Login() {
                 <p>Folder: <b>{parentOf(dropboxPath) || 'Top of Dropbox'}</b></p>
                 <button type="button" className="btn-secondary w-full" disabled={a.busy} onClick={() => {
                   if (hasDropboxSession()) { setBrowse('create'); return; }
-                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'dropbox', driveFolder, driveFileName, dropboxPath, pickedFolder } satisfies PendingCreate));
+                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'dropbox', driveFolder, driveFileName, dropboxPath, pickedFolder, restore: restoring } satisfies PendingCreate));
                   sessionStorage.setItem('fidelia.resume', 'dropbox');
                   sessionStorage.setItem('fidelia.dropboxBrowse', 'create');
                   void a.run(startDropboxSignIn);
@@ -759,7 +768,47 @@ export function Login() {
         <button type="button" className="btn-primary w-full py-2.5" disabled={a.busy || !where} onClick={next}>
           {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : where === 'drive' && !getGoogleToken() ? 'Next: sign in with Google' : where === 'dropbox' && !hasDropboxSession() ? 'Next: sign in with Dropbox' : 'Next'}
         </button>
-        <Back onClick={() => go({ s: 'create' })} />
+        <Back onClick={() => go({ s: restoring ? 'start' : 'create' })} />
+      </Shell>
+    );
+  }
+
+  if (step.s === 'createPassword' && restoring) {
+    const submit = (e: FormEvent) => {
+      e.preventDefault();
+      a.run(async () => {
+        if (!backupFile) throw new Error('Choose the backup file (.fidelia)');
+        const bytes = new Uint8Array(await backupFile.arrayBuffer());
+        const adapter = await step.getAdapter();
+        try {
+          await Church.restoreBackup(adapter, bytes);
+        } catch (err) {
+          if (adapter instanceof GoogleDriveAdapter) await adapter.discard().catch(() => {});
+          throw err;
+        }
+        setRestoring(false);
+        setBackupFile(null);
+        go({ s: 'unlock', adapter, notice: 'Backup restored. Sign in with your usual sign-in name and password. Then share this file with the other members. If the backup came from another place (for example Dropbox), delete or rename the old file there so nobody keeps using it.' });
+      });
+    };
+    return (
+      <Shell>
+        <form onSubmit={submit} className="space-y-5">
+          <Title>Choose the backup file</Title>
+          <StepLabel n={2} of={2} />
+          <p className="text-sm text-gray-500 text-center">Restoring to {step.label}</p>
+          <ErrorBox error={a.error} />
+          <div className="rounded-lg border-2 border-dashed border-gray-300 p-4 text-center"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); setBackupFile(e.dataTransfer.files[0] ?? null); }}>
+            <p className="text-sm text-gray-600 mb-2">Drop the <b>.fidelia</b> backup here, or tap to choose it.</p>
+            <input type="file" accept=".fidelia,application/octet-stream" onChange={(e) => setBackupFile(e.target.files?.[0] ?? null)} className="text-sm" />
+            {backupFile && <p className="text-sm text-green-700 mt-2">{backupFile.name}</p>}
+          </div>
+          <p className="text-xs text-gray-500">Make the backup in the old place under Data &amp; Backup → Download encrypted backup, while nobody is editing. Everyone keeps their sign-in name, password and role, and the recovery key stays the same. Changes saved in the old place after the backup was made are not included.</p>
+          <Submit busy={a.busy}>Restore backup</Submit>
+          <Back onClick={() => go({ s: 'createWhere' })} />
+        </form>
       </Shell>
     );
   }

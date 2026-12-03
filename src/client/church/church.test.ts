@@ -302,3 +302,40 @@ describe('audit trail for members', () => {
     expect(listAudit(again.opened.db).rows[0]!.username).toBe('Tom');
   });
 });
+
+describe('restoring a downloaded backup to another place', () => {
+  it('keeps every member, password, role and the recovery key; no new accounts', async () => {
+    const { church, recoveryKey } = await setup();
+    await church.setMember({ username: 'vi', displayName: 'Vi', role: 'viewer' }, 'viewerpass');
+    await church.setMember({ username: 'bk', displayName: 'Bk', role: 'bookkeeper' }, 'bookkeeper1');
+    createDonor(church.opened.db, { firstName: 'Ann', lastName: 'Lee' });
+    await church.saveNow();
+    const backup = (await church.adapter.load())!; // Data & Backup → Download encrypted backup
+    church.close();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const to = new MemoryAdapter();
+    await Church.restoreBackup(to, backup);
+    expect(await to.load()).toEqual(backup); // byte for byte, still encrypted
+    const tom = await Church.unlock(to, 'tom', 'password1');
+    expect(tom.user?.role).toBe('admin');
+    expect(listDonors(tom.opened.db).map((d) => d.lastName)).toEqual(['Lee']);
+    expect(tom.listMembers().map((m) => [m.username, m.role, m.hasPassword])).toEqual([['bk', 'bookkeeper', true], ['tom', 'admin', true], ['vi', 'viewer', true]]);
+    tom.close();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await Church.unlock(to, 'vi', 'viewerpass')).readOnly).toBe(true);
+    expect((await Church.unlockWithRecoveryKey(to, recoveryKey)).user).toBeNull();
+  });
+
+  it('refuses files that are not church backups, and places that already hold a file', async () => {
+    const { church } = await setup();
+    const backup = (await church.adapter.load())!;
+    await expect(Church.restoreBackup(new MemoryAdapter(), new TextEncoder().encode('SQLite format 3\0 plain database'))).rejects.toThrow('not a Fidelia backup');
+    await expect(Church.restoreBackup(new MemoryAdapter(), new Uint8Array(0))).rejects.toThrow('not a Fidelia backup');
+    const taken = new MemoryAdapter();
+    await taken.save(new Uint8Array([1, 2, 3]));
+    await expect(Church.restoreBackup(taken, backup)).rejects.toThrow('already a church file');
+    expect(await taken.load()).toEqual(new Uint8Array([1, 2, 3])); // left alone
+    church.close();
+  });
+});
