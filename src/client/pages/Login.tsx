@@ -479,7 +479,7 @@ export function Login() {
             <FolderOpen className="h-4 w-4" /> Find it in Google Drive</button>
         )}
         {canPick && (
-          <p className="text-xs text-gray-500">If Google shows an error such as “developer key is invalid” (common in Safari and on iPhone, which block Google’s cookies inside other sites), do this step once on a computer in Chrome. You only need to find the file once: after that it shows up here on every device you sign in to with the same Google account.</p>
+          <p className="text-xs text-gray-500">If Google asks to allow cookies, allow them. If it still shows an error, do this step once on a computer in Chrome. You only need to find the file once: after that it shows up here on every device you sign in to with the same Google account.</p>
         )}
         <Back onClick={() => go({ s: 'start' })} />
       </Shell>
@@ -715,7 +715,7 @@ export function Login() {
                   sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'drive', driveFolder, driveFileName, dropboxPath, pickedFolder } satisfies PendingCreate));
                   openDrivePicker('folder');
                 }}><FolderOpen className="h-4 w-4" /> {pickedFolder ? 'Choose a different folder' : 'Or choose an existing folder in Google Drive'}</button>
-                <p className="text-xs text-gray-500">Optional. If Google shows an error there (common in Safari and on iPhone, which block Google’s cookies inside other sites), close it and type a folder name instead.</p>
+                <p className="text-xs text-gray-500">Optional. If Google asks to allow cookies, allow them; if it still shows an error, close it and type a folder name instead.</p>
               </div>
             )}
             <label className="flex items-center gap-2">File name
