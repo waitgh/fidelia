@@ -26,7 +26,7 @@ Fidelia keeps your church's offering records. It runs in your web browser, with 
 
 - **Data & Backup → Previous versions** lets an admin go back to an earlier save.
 - **Download encrypted backup** saves a copy you can keep elsewhere. It opens with the same passwords.
-- **Restore a backup, or move to other storage** (for example from Dropbox to Google Drive): download the backup while nobody is editing, then on the first screen choose **Have a backup file? Restore it…**, pick where it should go, and choose the file. Everyone keeps their sign-in name, password and role. Then share the new file with the other members, and delete or rename the old file so nobody keeps using it.
+- **Restore a backup, or move to other storage** (for example from Dropbox to Google Drive): download the backup while nobody is editing, then on the first screen choose **Have a backup file? Restore it…**, choose the file, then pick where it should go. Everyone keeps their sign-in name, password and role. Then share the new file with the other members, and delete or rename the old file so nobody keeps using it.
 
 ## Year-end statements
 

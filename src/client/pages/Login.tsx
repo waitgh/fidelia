@@ -11,7 +11,8 @@ import type { StorageAdapter } from '../storage/types';
 import { seedDemo } from '../data/seed';
 import { StayInTouchLink } from '../components/StayInTouch';
 import { ABOUT_URL, FAQ_URL, GUIDE_URL } from '../lib/links';
-import { getRecent, setRecent, type RecentChurch } from '../storage/recent';
+import { getRecent, setRecent, kvGetAny, kvSetAny, type RecentChurch } from '../storage/recent';
+import { readHeader } from '../crypto/envelope';
 import { GoogleDriveAdapter } from '../storage/googleDrive';
 import { DropboxAdapter, dropboxAppKey, hasDropboxSession, startDropboxSignIn, switchDropboxAccount, completeDropboxSignIn, joinPath, parentOf } from '../storage/dropbox';
 import { DropboxBrowser } from '../components/DropboxBrowser';
@@ -51,6 +52,8 @@ type Step =
   /** New member: enter the invite code from an admin, then choose a sign-in. */
   | { s: 'invite'; adapter: StorageAdapter }
   | { s: 'join'; church: Church }
+  /** Restore, step 1: choose the backup file (step 2 is `createWhere` with `restoring`). */
+  | { s: 'restoreFile' }
   /** Create account, step 1: church and person. */
   | { s: 'create' }
   /** Create account, step 2: where to keep the data. */
@@ -58,6 +61,10 @@ type Step =
   /** Create account, step 3: password. `getAdapter` runs only on submit, so backing out leaves nothing behind. */
   | { s: 'createPassword'; label: string; getAdapter: () => Promise<StorageAdapter> }
   | { s: 'recoveryKey'; church: Church; key: string };
+
+/** The chosen backup (still encrypted) is kept in IndexedDB across the Google/Dropbox sign-in redirect. */
+const RESTORE_BACKUP = 'restore-backup';
+type Backup = { name: string; bytes: Uint8Array };
 
 /** Non-secret create-account answers kept across the Google/Dropbox sign-in redirect. Never holds the password. */
 const PENDING_CREATE = 'fidelia.pendingCreate';
@@ -216,7 +223,29 @@ export function Login() {
   const [importFile, setImportFile] = useState<File | null>(null);
   /** "Restore from a backup file": same "where" step as creating, then a backup file instead of a new password. */
   const [restoring, setRestoring] = useState(false);
-  const [backupFile, setBackupFile] = useState<File | null>(null);
+  const [backup, setBackupState] = useState<Backup | null>(null);
+  const setBackup = (b: Backup | null) => { setBackupState(b); void kvSetAny(RESTORE_BACKUP, b); };
+  /** Back from a sign-in redirect in the middle of a restore: pick the backup up again. */
+  const reloadBackup = () => {
+    void kvGetAny<Backup>(RESTORE_BACKUP).then((b) => {
+      if (b) setBackupState(b);
+      else { setStep({ s: 'restoreFile' }); a.setError('Choose the backup file again (this browser couldn’t keep it during sign-in).'); }
+    });
+  };
+  /** Restore step 2: write the backup to the chosen place, then sign in there. */
+  const restoreTo = async (target: Step) => {
+    if (target.s !== 'createPassword' || !backup) throw new Error('Choose the backup file first');
+    const adapter = await target.getAdapter();
+    try {
+      await Church.restoreBackup(adapter, backup.bytes);
+    } catch (err) {
+      if (adapter instanceof GoogleDriveAdapter) await adapter.discard().catch(() => {});
+      throw err;
+    }
+    setRestoring(false);
+    setBackup(null);
+    go({ s: 'unlock', adapter, notice: 'Backup restored. Sign in with your usual sign-in name and password. Then share this file with the other members. If the backup came from another place (for example Dropbox), delete or rename the old file there so nobody keeps using it.' });
+  };
   const fileSupported = LocalFileAdapter.supported();
   const driveConfigured = !!googleClientId();
   const dropboxConfigured = !!dropboxAppKey();
@@ -330,6 +359,7 @@ export function Login() {
     setChurchName(p.churchName); setDisplayName(p.displayName); setUsername(p.username);
     setWhere(p.where); setDriveFolder(p.driveFolder); setDriveFileName(p.driveFileName); setDropboxPath(p.dropboxPath); setPickedFolder(p.pickedFolder ?? null);
     setRestoring(!!p.restore);
+    if (p.restore) reloadBackup();
     return p;
   };
 
@@ -367,14 +397,14 @@ export function Login() {
         const browseAfter = sessionStorage.getItem('fidelia.dropboxBrowse');
         sessionStorage.removeItem('fidelia.dropboxBrowse');
         if (p?.where === 'dropbox' && browseAfter === 'create') { go({ s: 'createWhere' }); setBrowse('create'); } // after go(), which closes it
-        else if (p?.where === 'dropbox') go(dropboxCreateStep(p.dropboxPath));
+        else if (p?.where === 'dropbox') go(p.restore ? { s: 'createWhere' } : dropboxCreateStep(p.dropboxPath));
         else await openDropbox();
       });
       return;
     }
     if (resume === 'google-drive') {
       const p = resumeCreate();
-      if (p?.where === 'drive' && getGoogleToken()) { go(driveCreateStep(driveFolderChoice(p), p.driveFileName)); return; }
+      if (p?.where === 'drive' && getGoogleToken()) { go(p.restore ? { s: 'createWhere' } : driveCreateStep(driveFolderChoice(p), p.driveFileName)); return; }
     }
     if (resume === 'google-drive' || driveOpenRequest()) void openDrive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -436,7 +466,7 @@ export function Login() {
           <UserPlus className="h-4 w-4" /> Create a church account
         </button>
         <button type="button" className="text-sm text-gray-600 hover:underline w-full text-center -mt-1" disabled={a.busy}
-          onClick={() => { setRestoring(true); setBackupFile(null); go({ s: 'createWhere' }); }}>
+          onClick={() => { setRestoring(true); setBackup(null); go({ s: 'restoreFile' }); }}>
           Have a backup file? Restore it to Google Drive, Dropbox or this computer
         </button>
         <button type="button" className="text-sm text-primary-600 hover:underline w-full text-center" disabled={a.busy} onClick={startDemo}>
@@ -654,6 +684,32 @@ export function Login() {
     );
   }
 
+  if (step.s === 'restoreFile') {
+    const choose = (f: File | undefined) => a.run(async () => {
+      if (!f) return;
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      try { readHeader(bytes); } catch { setBackup(null); throw new Error(`${f.name} is not a Fidelia backup file. Choose the .fidelia file from Data & Backup → Download encrypted backup.`); }
+      setBackup({ name: f.name, bytes });
+    });
+    return (
+      <Shell>
+        <Title>Restore from a backup file</Title>
+        <StepLabel n={1} of={2} />
+        <ErrorBox error={a.error} />
+        <div className="rounded-lg border-2 border-dashed border-gray-300 p-4 text-center"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]); }}>
+          <p className="text-sm text-gray-600 mb-2">Drop the <b>.fidelia</b> backup here, or tap to choose it.</p>
+          <input type="file" accept=".fidelia,application/octet-stream" onChange={(e) => choose(e.target.files?.[0])} className="text-sm" />
+          {backup && <p className="text-sm text-green-700 mt-2">{backup.name}</p>}
+        </div>
+        <p className="text-xs text-gray-500">Make the backup in the old place under Data &amp; Backup → Download encrypted backup, while nobody is editing. Everyone keeps their sign-in name, password and role, and the recovery key stays the same. Changes saved in the old place after the backup was made are not included.</p>
+        <button type="button" className="btn-primary w-full py-2.5" disabled={a.busy || !backup} onClick={() => go({ s: 'createWhere' })}>Next: choose where to restore it</button>
+        <Back onClick={() => { setRestoring(false); setBackup(null); go({ s: 'start' }); }} />
+      </Shell>
+    );
+  }
+
   if (step.s === 'create') {
     const submit = (e: FormEvent) => {
       e.preventDefault();
@@ -685,7 +741,8 @@ export function Login() {
       if (where === 'drive') {
         if (!driveFileName.trim()) throw new Error('Enter a file name');
         if (!getGoogleToken()) { sessionStorage.setItem(PENDING_CREATE, JSON.stringify(pending)); startGoogleSignIn('/'); return; }
-        go(driveCreateStep(driveFolderChoice({ driveFolder, pickedFolder }), driveFileName));
+        const target = driveCreateStep(driveFolderChoice({ driveFolder, pickedFolder }), driveFileName);
+        if (restoring) await restoreTo(target); else go(target);
       } else if (where === 'dropbox') {
         if (!dropboxFileName.trim().replace(/\.fidelia$/i, '')) throw new Error('Enter a file name');
         if (!hasDropboxSession()) {
@@ -693,16 +750,19 @@ export function Login() {
           sessionStorage.setItem('fidelia.resume', 'dropbox');
           await startDropboxSignIn(); return;
         }
-        go(dropboxCreateStep(dropboxPath));
+        const target = dropboxCreateStep(dropboxPath);
+        if (restoring) await restoreTo(target); else go(target);
       } else {
-        const ad = await LocalFileAdapter.create();
-        go({ s: 'createPassword', label: ad.describe(), getAdapter: async () => ad });
+        const ad = await LocalFileAdapter.create(restoring && backup ? backup.name : undefined);
+        const target: Step = { s: 'createPassword', label: ad.describe(), getAdapter: async () => ad };
+        if (restoring) await restoreTo(target); else go(target);
       }
     });
     return (
       <Shell>
         <Title>{restoring ? 'Where to restore the backup' : 'Where to keep your church’s data'}</Title>
-        {restoring ? <StepLabel n={1} of={2} /> : <StepLabel n={2} />}
+        {restoring ? <StepLabel n={2} of={2} /> : <StepLabel n={2} />}
+        {restoring && backup && <p className="text-sm text-gray-600 text-center">Restoring <b>{backup.name}</b></p>}
         <p className="text-sm text-gray-500 text-center">Your data is stored, encrypted, in your own account. Other treasurers will sign in to the same place.</p>
         <ErrorBox error={a.error} />
         {driveConfigured && (
@@ -766,49 +826,9 @@ export function Login() {
           text={fileSupported ? 'Only this computer can open it. You’ll choose where to save it.' : 'Needs Chrome or Edge on a computer.'}
           onClick={() => setWhere('local')} />
         <button type="button" className="btn-primary w-full py-2.5" disabled={a.busy || !where} onClick={next}>
-          {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : where === 'drive' && !getGoogleToken() ? 'Next: sign in with Google' : where === 'dropbox' && !hasDropboxSession() ? 'Next: sign in with Dropbox' : 'Next'}
+          {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : where === 'drive' && !getGoogleToken() ? 'Next: sign in with Google' : where === 'dropbox' && !hasDropboxSession() ? 'Next: sign in with Dropbox' : restoring ? 'Restore here' : 'Next'}
         </button>
-        <Back onClick={() => go({ s: restoring ? 'start' : 'create' })} />
-      </Shell>
-    );
-  }
-
-  if (step.s === 'createPassword' && restoring) {
-    const submit = (e: FormEvent) => {
-      e.preventDefault();
-      a.run(async () => {
-        if (!backupFile) throw new Error('Choose the backup file (.fidelia)');
-        const bytes = new Uint8Array(await backupFile.arrayBuffer());
-        const adapter = await step.getAdapter();
-        try {
-          await Church.restoreBackup(adapter, bytes);
-        } catch (err) {
-          if (adapter instanceof GoogleDriveAdapter) await adapter.discard().catch(() => {});
-          throw err;
-        }
-        setRestoring(false);
-        setBackupFile(null);
-        go({ s: 'unlock', adapter, notice: 'Backup restored. Sign in with your usual sign-in name and password. Then share this file with the other members. If the backup came from another place (for example Dropbox), delete or rename the old file there so nobody keeps using it.' });
-      });
-    };
-    return (
-      <Shell>
-        <form onSubmit={submit} className="space-y-5">
-          <Title>Choose the backup file</Title>
-          <StepLabel n={2} of={2} />
-          <p className="text-sm text-gray-500 text-center">Restoring to {step.label}</p>
-          <ErrorBox error={a.error} />
-          <div className="rounded-lg border-2 border-dashed border-gray-300 p-4 text-center"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); setBackupFile(e.dataTransfer.files[0] ?? null); }}>
-            <p className="text-sm text-gray-600 mb-2">Drop the <b>.fidelia</b> backup here, or tap to choose it.</p>
-            <input type="file" accept=".fidelia,application/octet-stream" onChange={(e) => setBackupFile(e.target.files?.[0] ?? null)} className="text-sm" />
-            {backupFile && <p className="text-sm text-green-700 mt-2">{backupFile.name}</p>}
-          </div>
-          <p className="text-xs text-gray-500">Make the backup in the old place under Data &amp; Backup → Download encrypted backup, while nobody is editing. Everyone keeps their sign-in name, password and role, and the recovery key stays the same. Changes saved in the old place after the backup was made are not included.</p>
-          <Submit busy={a.busy}>Restore backup</Submit>
-          <Back onClick={() => go({ s: 'createWhere' })} />
-        </form>
+        <Back onClick={() => go({ s: restoring ? 'restoreFile' : 'create' })} />
       </Shell>
     );
   }
