@@ -29,7 +29,9 @@ const navItems = [
   { to: '/pledges', icon: HandHeart,       label: 'Pledges',      roles: ['bookkeeper', 'admin'] },
   { to: '/reports', icon: FileBarChart,    label: 'Reports',      roles: ['viewer', 'bookkeeper', 'admin'] },
   { to: '/settings',icon: Cog,            label: 'Settings',     roles: ['bookkeeper', 'admin'] },
-  { to: '/data',    icon: CloudCog,        label: 'Data & Backup',roles: ['viewer', 'bookkeeper', 'admin'] },
+  // By actual role: a bookkeeper or admin keeps it while someone else is editing. Viewers never get it
+  // (the encrypted backup opens with their password, which would expose every donor's gifts).
+  { to: '/data',    icon: CloudCog,        label: 'Data & Backup',roles: ['bookkeeper', 'admin'], byMemberRole: true },
   { to: '/members', icon: Shield,          label: 'Members',      roles: ['admin'] },
   { to: '/audit',   icon: ClipboardList,   label: 'Audit Log',    roles: ['admin'] },
 ];
@@ -41,7 +43,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
   const visibleNavItems = navItems.filter(
-    (item) => user && item.roles.includes(user.role),
+    (item) => user && item.roles.includes('byMemberRole' in item ? user.memberRole : user.role),
   );
 
   return (

@@ -94,13 +94,7 @@ export function DataBackup() {
         </section>
       )}
 
-      {user && church.user?.role === 'viewer' && (
-        <section className="card p-5 space-y-2">
-          <h2 className="serif-heading text-lg flex items-center gap-2"><KeyRound className="h-5 w-5" /> My password</h2>
-          <p className="text-sm text-gray-600">Viewers can’t change their own password, because their access to the church file is view-only. Ask an admin to reset it under Members.</p>
-        </section>
-      )}
-      {user && church.user?.role !== 'viewer' && (
+      {user && (
         <form onSubmit={changePw} className="card p-5 space-y-3">
           <h2 className="serif-heading text-lg flex items-center gap-2"><KeyRound className="h-5 w-5" /> Change my password</h2>
           <div className="grid sm:grid-cols-2 gap-3">

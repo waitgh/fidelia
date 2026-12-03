@@ -20,9 +20,9 @@ const AuditLog = page('AuditLog', () => import('./pages/AuditLog.js'));
 const Members = page('Members', () => import('./pages/Members.js'));
 const DataBackup = page('DataBackup', () => import('./pages/DataBackup.js'));
 
-function RequireRole({ roles, children }: { roles: string[]; children: React.ReactNode }) {
+function RequireRole({ roles, byMemberRole, children }: { roles: string[]; byMemberRole?: boolean; children: React.ReactNode }) {
   const { user } = useAuth();
-  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  if (!user || !roles.includes(byMemberRole ? user.memberRole : user.role)) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -57,7 +57,7 @@ export function App() {
         <Route path="/settings" element={<RequireRole roles={['bookkeeper', 'admin']}><Settings /></RequireRole>} />
         <Route path="/settings/categories" element={<Navigate to="/settings" replace />} />
         <Route path="/categories" element={<Navigate to="/settings" replace />} />
-        <Route path="/data" element={<DataBackup />} />
+        <Route path="/data" element={<RequireRole roles={['bookkeeper', 'admin']} byMemberRole><DataBackup /></RequireRole>} />
         <Route path="/audit" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
         <Route path="/members" element={<RequireRole roles={['admin']}><Members /></RequireRole>} />
 

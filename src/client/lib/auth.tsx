@@ -16,7 +16,10 @@ export interface AuthUser {
   id: number;
   username: string;
   displayName: string;
+  /** What this session may do now: 'viewer' also while someone else holds the edit lock. */
   role: 'admin' | 'bookkeeper' | 'viewer';
+  /** The member's actual role, whatever the lock says. */
+  memberRole: 'admin' | 'bookkeeper' | 'viewer';
 }
 
 interface AuthContextType {
@@ -161,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [church, resetIdle, clearIdle]);
 
   const user: AuthUser | null = church?.user
-    ? { id: 0, username: church.user.username, displayName: church.user.displayName, role: church.readOnly ? 'viewer' : church.user.role }
+    ? { id: 0, username: church.user.username, displayName: church.user.displayName, role: church.readOnly ? 'viewer' : church.user.role, memberRole: church.user.role }
     : null;
 
   return (
