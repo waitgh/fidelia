@@ -91,9 +91,12 @@ const FooterLinks = () => (
   </nav>
 );
 
+/** The cloud storage this site offers, by name ("Dropbox or Google Drive"). Set at build time. */
+const STORAGE_NAMES = [dropboxAppKey() && 'Dropbox', googleClientId() && 'Google Drive'].filter(Boolean).join(' or ') || 'cloud storage';
+
 const PROMISES: { icon: ReactNode; text: ReactNode }[] = [
   { icon: <Lock className="h-4 w-4" />, text: <>Encrypted on your own computer</> },
-  { icon: <Cloud className="h-4 w-4" />, text: <>Kept in your church’s own Dropbox</> },
+  { icon: <Cloud className="h-4 w-4" />, text: <>Kept in your church’s own {STORAGE_NAMES}</> },
   { icon: <EyeOff className="h-4 w-4" />, text: <strong className="font-semibold text-white">We never see your data</strong> },
 ];
 
@@ -766,7 +769,7 @@ export function Login() {
         <p className="text-sm text-gray-500 text-center">Your data is stored, encrypted, in your own account. Other treasurers will sign in to the same place.</p>
         <ErrorBox error={a.error} />
         {driveConfigured && (
-          <Option icon={<Cloud className="h-5 w-5" />} title="Google Drive" text="Best for a church with one treasurer. Adding others needs Chrome or Edge once." selected={where === 'drive'} onClick={() => setWhere('drive')}>
+          <Option icon={<Cloud className="h-5 w-5" />} title="Google Drive" text="Works in any browser. A free Google account is enough." selected={where === 'drive'} onClick={() => setWhere('drive')}>
             {pickedFolder ? (
               <p>Folder: <b>{pickedFolder.name}</b> (chosen in Google Drive) · <button type="button" className="underline text-gray-500" onClick={() => setPickedFolder(null)}>type a folder name instead</button></p>
             ) : (<>
@@ -790,11 +793,11 @@ export function Login() {
             <label className="flex items-center gap-2">File name
               <input className="input py-1 flex-1 min-w-0" value={driveFileName} onChange={(e) => setDriveFileName(e.target.value)} />
             </label>
-            <p className="text-xs text-gray-500">You can move or rename it in Drive later. Don’t copy or re-upload it.</p>
+            <p className="text-xs text-gray-500">To add other treasurers later, you share this file with them in Google Drive. You can move or rename it there later; don’t keep copies of it, or people may end up working in different ones.</p>
           </Option>
         )}
         {dropboxConfigured && (
-          <Option icon={<Cloud className="h-5 w-5" />} title="Dropbox" text="Recommended. Works in any browser, on any computer and iPhone. A free Dropbox account is enough." selected={where === 'dropbox'} onClick={() => setWhere('dropbox')}>
+          <Option icon={<Cloud className="h-5 w-5" />} title="Dropbox" text="Works in any browser. A free Dropbox account is enough." selected={where === 'dropbox'} onClick={() => setWhere('dropbox')}>
             {browse === 'create' ? (
               <DropboxBrowser mode="folder" start={parentOf(dropboxPath)} onCancel={() => setBrowse(null)}
                 onPick={(folder) => { setDropboxPath(joinPath(folder, dropboxFileName || 'Church.fidelia')); setBrowse(null); }} />

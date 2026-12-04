@@ -6,7 +6,7 @@ Church bookkeeping and donor management that runs entirely in the browser.
 - **The church keeps its data.** The database lives, encrypted, in the church's own Google Drive or Dropbox.
 - **Zero-knowledge.** Data is decrypted only in the user's browser. The site's host never sees the data or the keys.
 
-> Status: working beta. Everything runs in the browser (no backend). Storage: local file (Chrome/Edge) and Google Drive. See [docs/progress.md](docs/progress.md).
+> Status: working beta. Everything runs in the browser (no backend). Storage: Dropbox (default), Google Drive (turned on with `VITE_ENABLE_GOOGLE=1`) and a local file (Chrome/Edge); a downloaded backup can be restored to any of them. See [docs/progress.md](docs/progress.md).
 
 ## How it works
 
@@ -38,7 +38,7 @@ src/
     data/        ported business logic on in-browser SQLite (sql.js + Drizzle), with tests
     crypto/      envelope encryption and the church file format
     church/      session: unlock, members, autosave, edit lock, diagnostics
-    storage/     adapters: memory, local file, Google Drive (+ OAuth)
+    storage/     adapters: memory, local file, Dropbox, Google Drive (+ OAuth)
     mail/        Microsoft Graph and Gmail senders (popup OAuth)
     pages/, components/
   shared/   types and shared helpers

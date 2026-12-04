@@ -133,14 +133,14 @@ story += [P('1. What Fidelia is', h1),
           bullets([
               f'{b("Private.")} Your records are locked (encrypted) on your own device before they are saved. Only people '
               'with a Fidelia password for your church can read them. The people who run the website cannot.',
-              f'{b("Kept in your own Dropbox.")} The locked file lives in your church’s Dropbox account, not on our computers.',
+              f'{b("Kept in your own Dropbox or Google Drive.")} The locked file lives in your church’s own account, not on our computers.',
               f'{b("Shared safely.")} Several treasurers can use it, each with their own name and password, and the '
               'Audit Log shows who changed what.',
           ]),
           P('What you need', h2),
           bullets(['A computer, tablet or iPhone with any up-to-date web browser (Safari, Chrome, Edge or Firefox).',
                    'An internet connection.',
-                   'A free Dropbox account (dropbox.com). Each treasurer uses their own.']),
+                   'A free Dropbox or Google account, depending on where your church keeps its file. Each treasurer uses their own.']),
           callout('<b>Want to look around first?</b> On the welcome screen, click <i>Just looking? Try the demo</i>. '
                   'The demo uses made-up data and nothing you do there is saved.')]
 
@@ -152,10 +152,12 @@ story += [PageBreak(), P('2. Setting up your church (one time)', h1),
               f'Go to {b(SITE.replace("https://", ""))} and click {b("Create a church account")}.',
               f'{b("Step 1:")} type the church name, your full name (how others will see you), and a short '
               f'{b("sign-in name")} with no spaces, for example <i>grace</i>. Click {b("Next")}.',
-              f'{b("Step 2:")} choose {b("Dropbox")}. Click {b("Sign in to Dropbox and choose a folder")}, sign in, '
-              f'and allow Fidelia to use your Dropbox. Pick a folder, or tap {b("New folder here")} to make one, '
-              f'for example <i>Fidelia</i>. Then click {b("Use")}. Keep the church file in its own folder, because later you '
-              'share that folder with the other treasurers.',
+              f'{b("Step 2:")} choose where to keep the church file. '
+              f'{b("Dropbox:")} click {b("Sign in to Dropbox and choose a folder")}, sign in, and allow Fidelia to use your '
+              f'Dropbox. Pick a folder, or tap {b("New folder here")} to make one, for example <i>Fidelia</i>, then click '
+              f'{b("Use")}. Keep the church file in its own folder, because later you share that folder with the other treasurers. '
+              f'{b("Google Drive:")} type a folder name (or keep <i>Fidelia</i>), click {b("Next: sign in with Google")}, '
+              'and allow Fidelia to use the files it creates in your Drive.',
               f'{b("Step 3:")} choose a password (8 or more characters) and type it twice. Click {b("Create church account")}.',
               f'{b("Print the recovery key")} and keep it somewhere safe, like the church office safe. Tick the box, '
               f'then click {b("Continue")}.',
@@ -173,22 +175,26 @@ story += [PageBreak(), P('3. Adding other treasurers', h1),
               f'In Fidelia, open {b("Members")} and click {b("Invite someone")}.',
               f'Choose what they will be: {b("Admin")} (everything), {b("Bookkeeper")} (offerings, donors, pledges, reports) '
               f'or {b("Viewer")} (look only). Click {b("Create invite code")}.',
-              f'In Dropbox, {b("share the church’s folder")} (the whole folder, not just the file) with the person’s email '
-              f'address. The screen tells you which folder. Leave {b("Can edit")} on, even for viewers. Fidelia itself '
-              'keeps viewers read-only.',
+              f'{b("Give them access to the church file.")} The screen tells you what to share. '
+              f'In Dropbox, share the church’s {b("folder")} (the whole folder, not just the file) with their email address. '
+              f'In Google Drive, share the church {b("file")} with their Google account. '
+              f'Admins and bookkeepers get edit access ({b("Can edit")} / {b("Editor")}). A viewer also starts with edit access, '
+              f'because joining saves their password into the file; once they appear under Members, change them to '
+              f'{b("Can view")} / {b("Viewer")}.',
               'Send them the invite code by text or email. It works once and expires after 14 days.',
               'Sign out of Fidelia when you have sent it, so they can finish joining.',
           ]),
           P('What the new person does', h2),
           steps([
-              f'{b("Join the shared folder first.")} Open the invitation email from Dropbox, click the link, and click '
-              f'{b("Join folder")} (it may say {b("Add to Dropbox")}). This puts the church folder into their own Dropbox. '
-              f'No email? Sign in at dropbox.com, open {b("Shared")}, and click {b("Join")} next to the folder. '
-              'Until they join, Fidelia can’t see the church.',
-              f'Go to {b(SITE.replace("https://", ""))}, click {b("Sign in")}, then {b("Dropbox")}, and sign in to '
-              'their own Dropbox.',
-              f'Choose the church. If it isn’t listed yet, wait a minute and click {b("Look again")}, or use '
-              f'{b("Browse my Dropbox")} to find it.',
+              f'{b("Dropbox:")} join the shared folder first. Open the invitation email from Dropbox, click the link, and click '
+              f'{b("Join folder")} (it may say {b("Add to Dropbox")}). No email? Sign in at dropbox.com, open {b("Shared")}, '
+              f'and click {b("Join")} next to the folder. Then go to {b(SITE.replace("https://", ""))}, click {b("Sign in")}, '
+              f'then {b("Dropbox")}, and choose the church. If it isn’t listed yet, wait a minute and click {b("Look again")}, '
+              f'or use {b("Browse my Dropbox")}.',
+              f'{b("Google Drive:")} go to {b(SITE.replace("https://", ""))}, click {b("Sign in")}, then {b("Google Drive")}, '
+              f'and sign in with the Google account the file was shared with. Click {b("Find it in Google Drive")} and pick '
+              'the church file. If Google asks to allow cookies, allow them. This is needed only once: afterwards the church '
+              'shows up on every device signed in to that Google account.',
               f'Click {b("I have an invite code")}, type the code, and choose their own full name, sign-in name and password.',
           ]),
           callout('Admins can see unused invites under <b>Members</b> and cancel one with <b>Revoke</b>.')]
@@ -198,12 +204,13 @@ story += [PageBreak(), P('4. Signing in', h1),
           steps([
               f'Go to {b(SITE.replace("https://", ""))} and click {b("Sign in")}. Fidelia remembers your church on '
               'this device, so this usually takes you straight there.',
-              'If asked, sign in to Dropbox.',
+              'If asked, sign in to Dropbox or Google.',
               f'Type your {b("sign-in name")} and {b("password")}.',
           ]),
           shot('dashboard.jpg', 'The Dashboard: this month, this year, recent batches, and totals by fund'),
           bullets([f'Treasurer for more than one church? On the sign-in screen, click {b("Different church")} to see the list '
                    f'of church files again. {b("Use a different Dropbox account")} lets you switch to another Dropbox.',
+                   f'Fidelia signs you out of Dropbox when you sign out, so next time you may be asked to sign in to Dropbox again.',
                    f'Fidelia signs you out after 15 minutes without activity. Click {b("Sign out")} (bottom left) when you finish, '
                    'especially on a shared computer.',
                    f'Forgot your password? Ask an admin to set a new one under {b("Members")}. If no admin can sign in, '
@@ -301,8 +308,12 @@ story += [PageBreak(), P('10. Good to know', h1),
               f'{b("Mistakes can be undone.")} Admins can go back to an earlier save under {b("Data & Backup → Previous versions")}.',
               f'{b("Extra backup.")} {b("Data & Backup → Download encrypted backup")} saves a locked copy you can keep elsewhere. '
               'It opens with the same passwords.',
-              f'{b("In Dropbox, you may move or rename")} the church file or its folder; others just choose it again. '
-              f'{b("Don’t copy it or upload an old copy over it")}, because that can lose recent changes.',
+              f'{b("Moving between Dropbox and Google Drive.")} While nobody is editing, download the backup above. On the '
+              f'first screen choose {b("Have a backup file? Restore it…")}, pick the file, then choose the new place. Everyone '
+              'keeps their sign-in name, password and role, and the recovery key still works. Share the new file with the '
+              'others, then delete the old one so nobody keeps using it. The same steps bring the church back if the file is ever lost.',
+              f'{b("You may move or rename")} the church file or its folder in Dropbox or Google Drive; others just choose it again. '
+              f'{b("Don’t keep copies of it or upload an old copy over it")}, because that can lose recent changes.',
               f'{b("Who did what:")} admins can see every change in the {b("Audit Log")}.',
           ]),
           PageBreak(), P('11. If something goes wrong', h1)]
@@ -312,6 +323,9 @@ rows = [['What you see', 'What to do'],
          'The shared folder hasn’t been joined yet. In Dropbox’s invitation email click Join folder (or at dropbox.com, '
          'Shared → Join). Make sure you signed in to the Dropbox account the folder was shared with. Wait a minute, '
          'then click Look again, or use Browse my Dropbox.'],
+        ['“No church account found yet” after signing in to Google',
+         'Fidelia only sees church files it created or that you picked. Click Find it in Google Drive and choose the file '
+         '(it must be shared with this Google account). If Google asks to allow cookies, allow them.'],
         ['“… is editing right now, so you can only view”',
          'Someone else is editing. Wait, or ask them to sign out. Fidelia switches you over by itself. If it’s your own name, '
          'close Fidelia on your other window or device, or click Edit here instead.'],
@@ -328,7 +342,7 @@ tbl.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), SOFT), ('VALIGN', (0, 0
                          ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6)]))
 story += [tbl, Spacer(1, 14),
           callout('<b>Keep these safe:</b> your password (don’t share it), the printed recovery key, and access to the '
-                  'church Dropbox folder.')]
+                  'church’s Dropbox folder or Google Drive file.')]
 
 doc = BaseDocTemplate(str(OUT), pagesize=letter, leftMargin=inch, rightMargin=inch, topMargin=0.85 * inch,
                       bottomMargin=0.85 * inch, title='Fidelia Ledger: a simple guide for church treasurers',
