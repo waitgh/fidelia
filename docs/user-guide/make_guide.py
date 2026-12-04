@@ -156,8 +156,9 @@ story += [PageBreak(), P('2. Setting up your church (one time)', h1),
               f'{b("Dropbox:")} click {b("Sign in to Dropbox and choose a folder")}, sign in, and allow Fidelia to use your '
               f'Dropbox. Pick a folder, or tap {b("New folder here")} to make one, for example <i>Fidelia</i>, then click '
               f'{b("Use")}. Keep the church file in its own folder, because later you share that folder with the other treasurers. '
-              f'{b("Google Drive:")} type a folder name (or keep <i>Fidelia</i>), click {b("Next: sign in with Google")}, '
-              'and allow Fidelia to use the files it creates in your Drive.',
+              f'{b("Google Drive:")} click {b("Choose a folder in Google Drive")}, sign in with Google, and pick a folder '
+              f'(if Google asks to allow cookies, allow them). Or skip that, and Fidelia makes a new folder called <i>Fidelia</i> '
+              'in your My Drive.',
               f'{b("Step 3:")} choose a password (8 or more characters) and type it twice. Click {b("Create church account")}.',
               f'{b("Print the recovery key")} and keep it somewhere safe, like the church office safe. Tick the box, '
               f'then click {b("Continue")}.',

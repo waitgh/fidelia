@@ -770,8 +770,20 @@ export function Login() {
         <ErrorBox error={a.error} />
         {driveConfigured && (
           <Option icon={<Cloud className="h-5 w-5" />} title="Google Drive" text="Works in any browser. A free Google account is enough." selected={where === 'drive'} onClick={() => setWhere('drive')}>
-            {pickedFolder ? (
-              <p>Folder: <b>{pickedFolder.name}</b> (chosen in Google Drive) · <button type="button" className="underline text-gray-500" onClick={() => setPickedFolder(null)}>type a folder name instead</button></p>
+            {canPick ? (
+              // Choose the folder in Google Drive itself; without a choice, a new "Fidelia" folder is made.
+              <div className="space-y-1">
+                <p>Folder: <b>{pickedFolder ? pickedFolder.name : 'Fidelia'}</b>{pickedFolder ? ' (chosen in Google Drive)' : ' (a new folder in My Drive)'}</p>
+                <button type="button" className="btn-secondary w-full" disabled={a.busy} onClick={() => {
+                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'drive', driveFolder: 'Fidelia', driveFileName, dropboxPath, pickedFolder, restore: restoring } satisfies PendingCreate));
+                  openDrivePicker('folder');
+                }}><FolderOpen className="h-4 w-4" /> {pickedFolder ? 'Choose a different folder' : 'Choose a folder in Google Drive'}</button>
+                <p className="text-xs text-gray-500">
+                  {pickedFolder
+                    ? <button type="button" className="underline" onClick={() => setPickedFolder(null)}>Use a new “Fidelia” folder instead</button>
+                    : 'Or keep the new “Fidelia” folder.'}
+                  {' '}If Google asks to allow cookies, allow them.</p>
+              </div>
             ) : (<>
               <label className="flex items-center gap-2">
                 <input type="radio" checked={driveFolder !== ''} onChange={() => setDriveFolder('Fidelia')} /> In a folder named
@@ -781,15 +793,6 @@ export function Login() {
                 <input type="radio" checked={driveFolder === ''} onChange={() => setDriveFolder('')} /> At the top of My Drive
               </label>
             </>)}
-            {canPick && (
-              <div className="space-y-1">
-                <button type="button" className="btn-secondary w-full" disabled={a.busy} onClick={() => {
-                  sessionStorage.setItem(PENDING_CREATE, JSON.stringify({ churchName, displayName, username, where: 'drive', driveFolder, driveFileName, dropboxPath, pickedFolder, restore: restoring } satisfies PendingCreate));
-                  openDrivePicker('folder');
-                }}><FolderOpen className="h-4 w-4" /> {pickedFolder ? 'Choose a different folder' : 'Or choose an existing folder in Google Drive'}</button>
-                <p className="text-xs text-gray-500">Optional. If Google asks to allow cookies, allow them; if it still shows an error, close it and type a folder name instead.</p>
-              </div>
-            )}
             <label className="flex items-center gap-2">File name
               <input className="input py-1 flex-1 min-w-0" value={driveFileName} onChange={(e) => setDriveFileName(e.target.value)} />
             </label>
