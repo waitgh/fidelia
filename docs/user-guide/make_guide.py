@@ -211,7 +211,10 @@ story += [PageBreak(), P('4. Signing in', h1),
           shot('dashboard.jpg', 'The Dashboard: this month, this year, recent batches, and totals by fund'),
           bullets([f'Treasurer for more than one church? On the sign-in screen, click {b("Different church")} to see the list '
                    f'of church files again. {b("Use a different Dropbox account")} lets you switch to another Dropbox.',
-                   f'Fidelia signs you out of Dropbox when you sign out, so next time you may be asked to sign in to Dropbox again.',
+                   f'Each time you sign in, Dropbox shows which Dropbox account is connecting. If it is not yours (someone else '
+                   f'used this computer), switch accounts there. The sign-in screen also shows the Dropbox account in use.',
+                   f'Fidelia disconnects your Dropbox when you sign out, but it can’t sign you out of the Dropbox website. '
+                   f'On a shared computer, also sign out of Dropbox (Fidelia shows a link after you sign out).',
                    f'Fidelia signs you out after 15 minutes without activity. Click {b("Sign out")} (bottom left) when you finish, '
                    'especially on a shared computer.',
                    f'Forgot your password? Ask an admin to set a new one under {b("Members")}. If no admin can sign in, '

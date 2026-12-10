@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DropboxAdapter, joinPath, parentOf, folderNameProblem, listDropboxFolder, createDropboxFolder, signOutOfDropbox, hasDropboxSession } from './dropbox';
+import { DropboxAdapter, joinPath, parentOf, folderNameProblem, listDropboxFolder, createDropboxFolder, signOutOfDropbox, hasDropboxSession, startDropboxSignIn, dropboxAccountEmail } from './dropbox';
 import { ConflictError } from './googleDrive';
 
 const files = new Map<string, { bytes: Uint8Array; rev: string }>();
@@ -112,5 +112,26 @@ describe('signOutOfDropbox', () => {
     await signOutOfDropbox();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     await expect(signOutOfDropbox()).resolves.toBeUndefined();
+  });
+});
+
+describe('shared computer: never silently reuse the previous person\'s Dropbox', () => {
+  it('always asks Dropbox to confirm the account (force_reapprove)', async () => {
+    vi.stubEnv('VITE_DROPBOX_APP_KEY', 'k');
+    const assign = vi.fn();
+    vi.stubGlobal('location', { origin: 'https://app.test', assign });
+    await startDropboxSignIn();
+    expect(new URL(assign.mock.calls[0]![0] as string).searchParams.get('force_reapprove')).toBe('true');
+    vi.unstubAllEnvs();
+  });
+
+  it('shows the connected account email, and forgets it on sign-out', async () => {
+    const f = vi.mocked(fetch);
+    const base = f.getMockImplementation()!;
+    f.mockImplementation(async (url, init) =>
+      String(url).endsWith('/users/get_current_account') ? new Response(JSON.stringify({ email: 'a@church.org' })) : base(url, init));
+    expect(await dropboxAccountEmail()).toBe('a@church.org');
+    await signOutOfDropbox();
+    await expect(dropboxAccountEmail()).rejects.toThrow();
   });
 });

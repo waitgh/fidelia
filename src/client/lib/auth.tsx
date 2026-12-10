@@ -7,7 +7,7 @@ import { onDirty, setReadOnlyCheck, setSession, setUserName } from '../data/sess
 import { AuthExpiredError, GoogleDriveAdapter } from '../storage/googleDrive';
 import { startGoogleSignIn } from '../storage/googleAuth';
 import { setMailer } from '../mail/types';
-import { DropboxAdapter, hasDropboxSession, signOutOfDropbox, startDropboxSignIn } from '../storage/dropbox';
+import { DropboxAdapter, LEFT_DROPBOX, hasDropboxSession, signOutOfDropbox, startDropboxSignIn } from '../storage/dropbox';
 import { clearGoogleToken, getGoogleToken } from '../storage/googleAuth';
 import { LocalFileAdapter } from '../storage/localFile';
 import { forgetSession, hasResumableSession, rememberSession, resumeSession, touchSession, type AdapterFor } from '../church/resume';
@@ -133,7 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await Promise.race([church.close(), new Promise((resolve) => setTimeout(resolve, 5_000))]);
     await forgetSession();
     // Don't leave a cloud sign-in behind in this tab: a Dropbox token reaches the user's whole Dropbox.
-    if (adapter instanceof DropboxAdapter) await signOutOfDropbox();
+    if (adapter instanceof DropboxAdapter) {
+      await signOutOfDropbox();
+      // We can't sign them out of dropbox.com itself; the Welcome screen reminds them to.
+      try { sessionStorage.setItem(LEFT_DROPBOX, '1'); } catch { /* ignore */ }
+    }
     else if (adapter instanceof GoogleDriveAdapter) clearGoogleToken();
     setMailer(null);
     setSession(null);

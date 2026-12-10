@@ -14,7 +14,7 @@ import { ABOUT_URL, FAQ_URL, GUIDE_URL } from '../lib/links';
 import { getRecent, setRecent, kvGetAny, kvSetAny, type RecentChurch } from '../storage/recent';
 import { readHeader } from '../crypto/envelope';
 import { GoogleDriveAdapter } from '../storage/googleDrive';
-import { DropboxAdapter, dropboxAppKey, hasDropboxSession, startDropboxSignIn, switchDropboxAccount, completeDropboxSignIn, joinPath, parentOf } from '../storage/dropbox';
+import { DropboxAdapter, LEFT_DROPBOX, dropboxAppKey, dropboxAccountEmail, hasDropboxSession, signOutOfDropbox, startDropboxSignIn, switchDropboxAccount, completeDropboxSignIn, joinPath, parentOf } from '../storage/dropbox';
 import { DropboxBrowser } from '../components/DropboxBrowser';
 import { getGoogleToken, googleClientId, startGoogleSignIn } from '../storage/googleAuth';
 import { openDrivePicker, pickerConfigured, takePickResult } from '../storage/drivePicker';
@@ -199,6 +199,18 @@ const Back = ({ onClick }: { onClick: () => void }) => (
 
 const StepLabel = ({ n, of = 3 }: { n: number; of?: number }) => <p className="text-xs text-gray-400 text-center -mt-3">Step {n} of {of}</p>;
 
+/** "Dropbox account: a@b.org · Not you?" so nobody works in someone else's Dropbox by mistake. */
+function DropboxAccountLine({ onSwitch, disabled }: { onSwitch: () => void; disabled?: boolean }) {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => { let live = true; dropboxAccountEmail().then((e) => live && setEmail(e), () => {}); return () => { live = false; }; }, []);
+  return (
+    <p className="text-xs text-gray-500 text-center">
+      Dropbox account: <b className="text-gray-700">{email ?? '…'}</b> ·{' '}
+      <button type="button" className="text-primary-600 underline" disabled={disabled} onClick={onSwitch}>Not you? Use a different Dropbox account</button>
+    </p>
+  );
+}
+
 function Option(p: { icon: ReactNode; title: string; text: string; onClick: () => void; disabled?: boolean; selected?: boolean; children?: ReactNode }) {
   return (
     <div className={`rounded-xl border ${p.selected ? 'border-primary-500 bg-primary-50' : 'border-gray-200'}`}>
@@ -226,6 +238,10 @@ export function Login() {
   const [importFile, setImportFile] = useState<File | null>(null);
   /** "Restore from a backup file": same "where" step as creating, then a backup file instead of a new password. */
   const [restoring, setRestoring] = useState(false);
+  /** Just signed out of a church kept in Dropbox: remind them dropbox.com itself is still signed in. */
+  const [leftDropbox, setLeftDropbox] = useState(() => {
+    try { const v = sessionStorage.getItem(LEFT_DROPBOX) === '1'; sessionStorage.removeItem(LEFT_DROPBOX); return v; } catch { return false; }
+  });
   const [backup, setBackupState] = useState<Backup | null>(null);
   const setBackup = (b: Backup | null) => { setBackupState(b); void kvSetAny(RESTORE_BACKUP, b); };
   /** Back from a sign-in redirect in the middle of a restore: pick the backup up again. */
@@ -277,7 +293,13 @@ export function Login() {
   const choosing = () => sessionStorage.getItem(CHOOSE) === '1';
   const chooseDifferentChurch = () => { sessionStorage.setItem(CHOOSE, '1'); go({ s: 'signinWhere' }); };
   const forgetRecent = () => { void setRecent(null); setRecentState(null); };
-  const go = (s: Step) => { a.setError(''); setPassword(''); setPassword2(''); setBrowse(null); if (s.s === 'start') sessionStorage.removeItem(CHOOSE); setStep(s); };
+  const go = (s: Step) => {
+    a.setError(''); setPassword(''); setPassword2(''); setBrowse(null);
+    // Back at the start, don't leave this person's Dropbox connected for whoever uses this browser next.
+    if (s.s === 'start') { sessionStorage.removeItem(CHOOSE); if (hasDropboxSession()) void signOutOfDropbox(); }
+    setStep(s);
+  };
+  const switchDropbox = () => a.run(async () => { sessionStorage.setItem(CHOOSE, '1'); sessionStorage.setItem('fidelia.resume', 'dropbox'); await switchDropboxAccount(); });
 
   /** Opens a Drive church file after checking it still exists (it may have been deleted in Drive). */
   const openDriveFile = (f: DriveFile) => a.run(async () => {
@@ -454,6 +476,14 @@ export function Login() {
       <Shell intro>
         <Title>Welcome</Title>
         <ErrorBox error={a.error} />
+        {leftDropbox && (
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+            You’re signed out of Fidelia. On a shared computer, also{' '}
+            <a href="https://www.dropbox.com/logout" target="_blank" rel="noopener noreferrer" className="font-medium underline">sign out of Dropbox</a>{' '}
+            so the next person can’t get into your Dropbox.{' '}
+            <button type="button" className="underline text-amber-800" onClick={() => setLeftDropbox(false)}>OK</button>
+          </div>
+        )}
         <button type="button" className="btn-primary w-full py-2.5" disabled={a.busy}
           onClick={() => (usableRecent ? openRecent(usableRecent) : go({ s: 'signinWhere' }))}>
           {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><LogIn className="h-4 w-4" /> Sign in</>}
@@ -559,10 +589,7 @@ export function Login() {
         ) : (
           <button type="button" className="btn-secondary w-full" onClick={() => setBrowse('signin')}><FolderOpen className="h-4 w-4" /> Browse my Dropbox</button>
         )}
-        <button type="button" className="text-sm text-primary-600 hover:underline w-full text-center" disabled={a.busy}
-          onClick={() => a.run(async () => { sessionStorage.setItem(CHOOSE, '1'); sessionStorage.setItem('fidelia.resume', 'dropbox'); await switchDropboxAccount(); })}>
-          Use a different Dropbox account
-        </button>
+        <DropboxAccountLine disabled={a.busy} onSwitch={switchDropbox} />
         <details className="text-sm">
           <summary className="cursor-pointer text-gray-600">Know where the file is?</summary>
           <form className="mt-2 flex gap-2" onSubmit={(e) => {
@@ -592,6 +619,7 @@ export function Login() {
         <form onSubmit={submit} className="space-y-5">
           <Title>Sign in</Title>
           <p className="text-sm text-gray-500 text-center">{step.adapter.describe()}</p>
+          {step.adapter instanceof DropboxAdapter && <DropboxAccountLine disabled={a.busy} onSwitch={switchDropbox} />}
           {step.notice && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{step.notice}</p>}
           <ErrorBox error={a.error} />
           <Field label="Sign-in name" value={username} onChange={setUsername} autoComplete="username" autoFocus />

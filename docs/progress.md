@@ -103,6 +103,8 @@ Updated by Claude as work proceeds. Newest status at the top of each section.
 - 2026-11-06: `src/client/data/db.ts` + `migrations.ts`: open/migrate/export with sql.js + Drizzle; a newer-schema file opens read-only and refuses export; `PRAGMA integrity_check` before export. Tests in `db.test.ts`.
 - 2026-11-06: `src/client/storage/`: `StorageAdapter` interface, `MemoryAdapter` (tests/demo), `LocalFileAdapter` (File System Access API, dev).
 
+- **Shared computer: B landed in A's Dropbox** (2026-12-10). Fidelia already revoked its own Dropbox token on sign-out, but dropbox.com stayed signed in as A and had already approved the app, so B's Dropbox sign-in came straight back as A without asking. Fixes: every Dropbox sign-in now sends `force_reapprove=true` (Dropbox shows which account is connecting, with a switch); the sign-in screens show "Dropbox account: email · Not you?"; going back to the Welcome screen disconnects Dropbox; after signing out of a Dropbox church, the Welcome screen links to dropbox.com/logout for shared computers. Google sign-in (hidden behind `VITE_ENABLE_GOOGLE`) now sends `prompt=select_account` for the same reason.
+
 ## Blocked on
 
 - ~~Microsoft app registration~~: done 2026-11-25 (see Done).

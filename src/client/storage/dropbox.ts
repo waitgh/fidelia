@@ -21,6 +21,8 @@ function readTok(): Tok | null {
 function writeTok(t: Tok | null) {
   try { t ? sessionStorage.setItem(KEY, JSON.stringify(t)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ }
 }
+/** sessionStorage flag set on sign-out from a Dropbox church; read once by the Welcome screen. */
+export const LEFT_DROPBOX = 'fidelia.leftDropbox';
 export const hasDropboxSession = () => readTok() !== null;
 
 /**
@@ -29,7 +31,19 @@ export const hasDropboxSession = () => readTok() !== null;
  */
 export async function switchDropboxAccount() {
   await signOutOfDropbox();
-  await startDropboxSignIn(true);
+  await startDropboxSignIn();
+}
+
+/** The connected account's email, for "Dropbox account: …" on the sign-in screens. Cached per token. */
+let accountCache: { access: string; email: string } | null = null;
+export async function dropboxAccountEmail(): Promise<string> {
+  const t = readTok();
+  if (t && accountCache?.access === t.access) return accountCache.email;
+  const r = await rpc('/users/get_current_account', null);
+  const email = String(r?.email ?? '');
+  const now = readTok();
+  if (now) accountCache = { access: now.access, email };
+  return email;
 }
 
 /**
@@ -40,6 +54,7 @@ export async function switchDropboxAccount() {
 export async function signOutOfDropbox(): Promise<void> {
   const t = readTok();
   writeTok(null);
+  accountCache = null;
   try { sessionStorage.removeItem('fidelia.dropbox.pkce'); } catch { /* ignore */ }
   if (!t) return;
   let access = t.access;
@@ -50,7 +65,13 @@ export async function signOutOfDropbox(): Promise<void> {
   await fetch(`${API}/auth/token/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${access}` } }).catch(() => {});
 }
 
-export async function startDropboxSignIn(forceReapprove = false) {
+/**
+ * Sends the browser to Dropbox to sign in. Always force_reapprove: otherwise, on a shared computer,
+ * Dropbox silently reuses whoever is still signed in to dropbox.com in this browser (signing out of
+ * Fidelia can't sign anyone out of dropbox.com), and the next person lands in the previous person's
+ * Dropbox without being asked. With it, Dropbox shows which account is connecting and lets them switch.
+ */
+export async function startDropboxSignIn() {
   if (!dropboxAppKey()) throw new Error('Dropbox is not configured for this site (missing VITE_DROPBOX_APP_KEY)');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -59,7 +80,7 @@ export async function startDropboxSignIn(forceReapprove = false) {
   location.assign(`https://www.dropbox.com/oauth2/authorize?${new URLSearchParams({
     client_id: dropboxAppKey()!, response_type: 'code', redirect_uri: `${location.origin}/`, state,
     code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline',
-    ...(forceReapprove ? { force_reapprove: 'true' } : {}),
+    force_reapprove: 'true',
   })}`);
 }
 

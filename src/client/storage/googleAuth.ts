@@ -40,6 +40,9 @@ export function startGoogleSignIn(returnPath = '/', loginHint?: string) {
     scope: SCOPE,
     include_granted_scopes: 'true',
     state,
+    // Shared computers: always show which Google account is used, instead of silently taking
+    // whoever is still signed in to Google in this browser.
+    prompt: 'select_account',
   });
   if (loginHint) p.set('login_hint', loginHint);
   location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${p}`);
