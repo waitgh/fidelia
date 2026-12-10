@@ -7,16 +7,16 @@ import { LogoMark } from '../components/Logo.js';
 import { Church } from '../church/church';
 import { MemoryAdapter } from '../storage/memory';
 import { LocalFileAdapter } from '../storage/localFile';
-import type { StorageAdapter } from '../storage/types';
+import { LEFT_CLOUD, type StorageAdapter } from '../storage/types';
 import { seedDemo } from '../data/seed';
 import { StayInTouchLink } from '../components/StayInTouch';
 import { ABOUT_URL, FAQ_URL, GUIDE_URL } from '../lib/links';
 import { getRecent, setRecent, kvGetAny, kvSetAny, type RecentChurch } from '../storage/recent';
 import { readHeader } from '../crypto/envelope';
 import { GoogleDriveAdapter } from '../storage/googleDrive';
-import { DropboxAdapter, LEFT_DROPBOX, dropboxAppKey, dropboxAccountEmail, hasDropboxSession, signOutOfDropbox, startDropboxSignIn, switchDropboxAccount, completeDropboxSignIn, joinPath, parentOf } from '../storage/dropbox';
+import { DropboxAdapter, dropboxAppKey, dropboxAccountEmail, hasDropboxSession, signOutOfDropbox, startDropboxSignIn, switchDropboxAccount, completeDropboxSignIn, joinPath, parentOf } from '../storage/dropbox';
 import { DropboxBrowser } from '../components/DropboxBrowser';
-import { getGoogleToken, googleClientId, startGoogleSignIn } from '../storage/googleAuth';
+import { clearGoogleToken, getGoogleToken, googleClientId, hasGoogleSession, startGoogleSignIn } from '../storage/googleAuth';
 import { openDrivePicker, pickerConfigured, takePickResult } from '../storage/drivePicker';
 
 type DriveFile = { id: string; name: string; modifiedTime?: string };
@@ -238,9 +238,9 @@ export function Login() {
   const [importFile, setImportFile] = useState<File | null>(null);
   /** "Restore from a backup file": same "where" step as creating, then a backup file instead of a new password. */
   const [restoring, setRestoring] = useState(false);
-  /** Just signed out of a church kept in Dropbox: remind them dropbox.com itself is still signed in. */
-  const [leftDropbox, setLeftDropbox] = useState(() => {
-    try { const v = sessionStorage.getItem(LEFT_DROPBOX) === '1'; sessionStorage.removeItem(LEFT_DROPBOX); return v; } catch { return false; }
+  /** Just signed out of a church in Dropbox/Google Drive: remind them the provider's website is still signed in. */
+  const [leftCloud, setLeftCloud] = useState<string | null>(() => {
+    try { const v = sessionStorage.getItem(LEFT_CLOUD); sessionStorage.removeItem(LEFT_CLOUD); return v; } catch { return null; }
   });
   const [backup, setBackupState] = useState<Backup | null>(null);
   const setBackup = (b: Backup | null) => { setBackupState(b); void kvSetAny(RESTORE_BACKUP, b); };
@@ -296,7 +296,11 @@ export function Login() {
   const go = (s: Step) => {
     a.setError(''); setPassword(''); setPassword2(''); setBrowse(null);
     // Back at the start, don't leave this person's Dropbox connected for whoever uses this browser next.
-    if (s.s === 'start') { sessionStorage.removeItem(CHOOSE); if (hasDropboxSession()) void signOutOfDropbox(); }
+    if (s.s === 'start') {
+      sessionStorage.removeItem(CHOOSE);
+      if (hasDropboxSession()) void signOutOfDropbox();
+      if (hasGoogleSession()) clearGoogleToken();
+    }
     setStep(s);
   };
   const switchDropbox = () => a.run(async () => { sessionStorage.setItem(CHOOSE, '1'); sessionStorage.setItem('fidelia.resume', 'dropbox'); await switchDropboxAccount(); });
@@ -476,14 +480,17 @@ export function Login() {
       <Shell intro>
         <Title>Welcome</Title>
         <ErrorBox error={a.error} />
-        {leftDropbox && (
-          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
-            You’re signed out of Fidelia. On a shared computer, also{' '}
-            <a href="https://www.dropbox.com/logout" target="_blank" rel="noopener noreferrer" className="font-medium underline">sign out of Dropbox</a>{' '}
-            so the next person can’t get into your Dropbox.{' '}
-            <button type="button" className="underline text-amber-800" onClick={() => setLeftDropbox(false)}>OK</button>
-          </div>
-        )}
+        {(leftCloud === 'dropbox' || leftCloud === 'google') && (() => {
+          const [name, url] = leftCloud === 'dropbox' ? ['Dropbox', 'https://www.dropbox.com/logout'] : ['Google', 'https://accounts.google.com/Logout'];
+          return (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+              You’re signed out of Fidelia. On a shared computer, also{' '}
+              <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium underline">sign out of {name}</a>{' '}
+              so the next person can’t get into your {leftCloud === 'dropbox' ? 'Dropbox' : 'Google account'}.{' '}
+              <button type="button" className="underline text-amber-800" onClick={() => setLeftCloud(null)}>OK</button>
+            </div>
+          );
+        })()}
         <button type="button" className="btn-primary w-full py-2.5" disabled={a.busy}
           onClick={() => (usableRecent ? openRecent(usableRecent) : go({ s: 'signinWhere' }))}>
           {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><LogIn className="h-4 w-4" /> Sign in</>}

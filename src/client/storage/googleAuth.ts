@@ -23,8 +23,23 @@ export function getGoogleToken(now = Date.now()): string | null {
   }
 }
 
+export const hasGoogleSession = () => getGoogleToken() !== null;
+
+/**
+ * Forgets this tab's Google sign-in and revokes the token at Google, so it can't be reused for the
+ * rest of its hour. Best effort, never throws. Google's revoke endpoint has no CORS, so the request is
+ * sent no-cors (a form-encoded POST still reaches Google; we just can't read the answer).
+ */
 export function clearGoogleToken() {
+  const token = getGoogleToken(0);
   try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
+  if (token) {
+    void fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token }),
+    }).catch(() => {});
+  }
 }
 
 /** Sends the browser to Google; comes back to `returnPath` with the token in the URL hash. */

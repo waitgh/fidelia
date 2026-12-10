@@ -21,8 +21,6 @@ function readTok(): Tok | null {
 function writeTok(t: Tok | null) {
   try { t ? sessionStorage.setItem(KEY, JSON.stringify(t)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ }
 }
-/** sessionStorage flag set on sign-out from a Dropbox church; read once by the Welcome screen. */
-export const LEFT_DROPBOX = 'fidelia.leftDropbox';
 export const hasDropboxSession = () => readTok() !== null;
 
 /**

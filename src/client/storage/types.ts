@@ -36,3 +36,9 @@ export interface LockStore {
 
 export const hasLockStore = (a: unknown): a is LockStore =>
   typeof (a as LockStore)?.readLock === 'function' && typeof (a as LockStore)?.writeLock === 'function';
+
+/**
+ * sessionStorage key set on sign-out from a church in the cloud ('dropbox' or 'google'), read once by
+ * the Welcome screen to remind the user that the provider's own website is still signed in.
+ */
+export const LEFT_CLOUD = 'fidelia.leftCloud';
