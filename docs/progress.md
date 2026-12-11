@@ -118,6 +118,7 @@ Updated by Claude as work proceeds. Newest status at the top of each section.
 
 ## Under discussion (not scheduled; author will decide)
 
+- **Sign out of Dropbox/Google itself on shared computers** (on hold 2026-12-10, needs careful design). Today Fidelia revokes its own token and only *reminds* people to sign out of dropbox.com / Google (browsers don't let one site clear another's sign-in in the background). Idea: a “This is a shared computer” choice at sign-in that sends the browser to the provider's logout page on sign-out (including idle sign-out). Open questions: whether Dropbox's `/logout` accepts a plain navigation, where the user lands afterwards, how to remember the choice per device, and not signing treasurers out on their own computers.
 - **Sign in with Google** instead of a Fidelia password: a random key kept in the member's hidden Drive app-data folder unlocks their slot. Never derive a key from the email address. Drawbacks discussed: the Google account becomes the only lock, shared office PCs stay signed in, Google holds both file and key, shared church accounts blur the audit log, Drive only. Suggested middle ground: optional “Google + PIN” per member, with passwords kept as the default.
 - **File ownership:** recommend creating the church from a church-owned Google account.
 - **“Move church to…”** (author's Save As idea): move to another Drive account/folder, Dropbox or local file, and mark the old file retired (read-only, “moved to …”) so two live copies can't drift apart.
