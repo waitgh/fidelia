@@ -258,9 +258,9 @@ await check('statement');
 
 await caption('');
 await ev(`__v.cursor(false)`);
-await ev(`__v.card('<div style="font:700 46px Georgia,serif">Your data stays with you</div><div style="font:400 24px system-ui;color:#c0c8fe;max-width:820px;line-height:1.45">Encrypted on your own computer and kept in your church’s own Dropbox.<br>We never see it. Free for churches.</div><div style="margin-top:18px;font:700 34px system-ui;color:#EBC76A">fidelialedger.org</div>')`);
+await ev(`__v.card('<div style="font:700 46px Georgia,serif">Your data stays with you</div><div style="font:400 24px system-ui;color:#c0c8fe;max-width:1100px;line-height:1.45">Encrypted on your own computer and kept in your church’s own Dropbox or Google Drive.<br>We never see it. Free for churches.</div><div style="margin-top:18px;font:700 34px system-ui;color:#EBC76A">fidelialedger.org</div>')`);
 await sleep(500);
-await speak('With Fidelia Ledger, your data stays with you. It is encrypted on your own computer and kept in your church’s own Dropbox. We never see it. And it is free for churches. Visit fidelia ledger dot org.');
+await speak('With Fidelia Ledger, your data stays with you. It is encrypted on your own computer and kept in your church’s own Dropbox or Google Drive. We never see it. And it is free for churches. Visit fidelia ledger dot org.');
 await waitNarration();
 await sleep(800);
 await check('end');
