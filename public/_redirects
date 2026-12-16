@@ -1,1 +1,3 @@
+# App routes fall back to index.html. Existing files are served as themselves
+# (robots.txt, sitemap.xml, about.html, faq.html), so do not force this rule.
 /*  /index.html  200
