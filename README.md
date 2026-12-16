@@ -1,6 +1,6 @@
-# Fidelia (browser edition)
+# Fidelia Ledger — Free Offering & Donor Management for Churches
 
-Church bookkeeping and donor management that runs entirely in the browser.
+Free church offering and donor management software. Record Sunday offerings, keep donor records, and print year-end giving statements. It runs entirely in the browser.
 
 - **No install.** Open the website, sign in, work.
 - **The church keeps its data.** The database lives, encrypted, in the church's own Google Drive or Dropbox.
