@@ -11,6 +11,8 @@ const phone = process.env.FIDELIA_PHONE === '1';
 // Serve the user guide from our own site (as application/pdf, so browsers show it instead of
 // downloading it). The source stays in docs/user-guide/, where make_guide.py writes it.
 const GUIDE = 'Fidelia-User-Guide.pdf';
+// Public guide pages (one search term each). Also listed in tailwind.config.js and public/sitemap.xml.
+const GUIDE_PAGES = ['year-end-giving-statements', 'church-offering-counting-software', 'zelle-offering-tracking', 'church-donor-management-software'];
 const userGuide = {
   name: 'user-guide',
   generateBundle(this: { emitFile: (f: object) => void }) {
@@ -45,7 +47,9 @@ export default defineConfig(({ mode }) => ({
         // It is still on the app's origin, so it is only built when Google is turned on.
         ...(loadEnv(mode, process.cwd(), 'VITE_').VITE_ENABLE_GOOGLE === '1' ? { picker: path.resolve(__dirname, 'drive-picker.html') } : {}),
         // Public About and FAQ pages: plain HTML + CSS, no app code.
-        about: path.resolve(__dirname, 'about.html'), faq: path.resolve(__dirname, 'faq.html') },
+        about: path.resolve(__dirname, 'about.html'), faq: path.resolve(__dirname, 'faq.html'),
+        // Guide pages for search: plain HTML + CSS too.
+        ...Object.fromEntries(GUIDE_PAGES.map((p) => [p, path.resolve(__dirname, `${p}.html`)])) },
     },
   },
   test: {
